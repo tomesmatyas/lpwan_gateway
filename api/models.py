@@ -1,3 +1,4 @@
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 
@@ -41,7 +42,9 @@ class FieldMapping(models.Model):
     )
     field_name = models.CharField(max_length=120)
     start_byte = models.PositiveIntegerField(help_text="Zero-based byte offset")
-    byte_length = models.PositiveSmallIntegerField()
+    byte_length = models.PositiveSmallIntegerField(
+        validators=[MinValueValidator(1), MaxValueValidator(8)]
+    )
     data_type = models.CharField(max_length=16, choices=DataType.choices)
     multiplier = models.DecimalField(max_digits=12, decimal_places=6, default=1)
 
@@ -61,6 +64,7 @@ class FieldMapping(models.Model):
 class PacketLog(models.Model):
     class Status(models.TextChoices):
         RECEIVED = "received", "Přijato"
+        PARSED = "parsed", "Parsováno"
         PROCESSED = "processed", "Zpracováno"
         ERROR = "error", "Chyba"
 
@@ -88,3 +92,29 @@ class PacketLog(models.Model):
 
     def __str__(self):
         return f"{self.source_device_id} ({self.get_status_display()})"
+
+
+class MQTTOutput(models.Model):
+    enabled = models.BooleanField(default=False)
+    broker_host = models.CharField(max_length=255, blank=True)
+    broker_port = models.PositiveIntegerField(
+        default=1883,
+        validators=[MinValueValidator(1), MaxValueValidator(65535)],
+    )
+    topic = models.CharField(max_length=255, default="lpwan/packets")
+    qos = models.PositiveSmallIntegerField(default=0)
+    username = models.CharField(max_length=120, blank=True)
+    password = models.CharField(max_length=255, blank=True)
+    use_tls = models.BooleanField(default=False)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(qos__lte=2),
+                name="mqtt_output_qos_at_most_2",
+            ),
+        ]
+
+    def __str__(self):
+        return "MQTT výstup"

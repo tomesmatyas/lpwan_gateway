@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}{{ profile.name }} | Parsování{% endblock %}
+
+{% block content %}
+<header class="mb-4">
+    <p class="text-primary text-uppercase fw-semibold small mb-2">3 · Parsování</p>
+    <h1 class="h2 fw-bold mb-1">{{ profile.name }}</h1>
+    <p class="text-body-secondary mb-0">Začátek bajtu je počítaný od nuly; vícebajtové hodnoty se čtou v pořadí big-endian.</p>
+</header>
+
+<div class="row g-4">
+    <div class="col-12 col-xl-4">
+        <section class="card">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Přidat mapované pole</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                    <button class="btn btn-primary" type="submit">Přidat pole</button>
+                    <a class="btn btn-outline-secondary" href="{% url 'parsing' %}">Zpět</a>
+                </form>
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-xl-8">
+        <section class="card">
+            <div class="card-body p-0">
+                <div class="p-4 pb-2"><h2 class="h5 fw-bold mb-0">Mapování bajtů</h2></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th>Pole</th><th>Od bajtu</th><th>Délka</th><th>Typ</th><th>Násobitel</th><th></th></tr></thead>
+                        <tbody>
+                            {% for mapping in profile.field_mappings.all %}
+                            <tr>
+                                <td><code>{{ mapping.field_name }}</code></td>
+                                <td>{{ mapping.start_byte }}</td>
+                                <td>{{ mapping.byte_length }}</td>
+                                <td>{{ mapping.get_data_type_display }}</td>
+                                <td>{{ mapping.multiplier }}</td>
+                                <td class="text-end">
+                                    <form method="post" action="{% url 'mapping-delete' mapping.pk %}">
+                                        {% csrf_token %}
+                                        <button class="btn btn-sm btn-outline-danger" type="submit">Odstranit</button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="6" class="text-center text-body-secondary py-5">Profil zatím nemá žádná mapovaná pole.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

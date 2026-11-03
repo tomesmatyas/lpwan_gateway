@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+
+{% block title %}Parsování | LPWAN Gateway{% endblock %}
+
+{% block content %}
+<header class="mb-4">
+    <p class="text-primary text-uppercase fw-semibold small mb-2">3 · Parsování</p>
+    <h1 class="h2 fw-bold mb-1">Profily parsování</h1>
+    <p class="text-body-secondary mb-0">Profil určuje, jak se bajty payloadu převedou na pojmenované hodnoty. Zařízení používající stejný protokol mohou sdílet profil.</p>
+</header>
+
+<div class="row g-4">
+    <div class="col-12 col-xl-4">
+        <section class="card">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Nový profil</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                    <button class="btn btn-primary" type="submit">Vytvořit profil</button>
+                </form>
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-xl-8">
+        <section class="card">
+            <div class="card-body p-0">
+                <div class="p-4 pb-2"><h2 class="h5 fw-bold mb-0">Konfigurace profilů</h2></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th>Profil</th><th>Zařízení</th><th>Mapovaná pole</th><th></th></tr></thead>
+                        <tbody>
+                            {% for profile in profiles %}
+                            <tr>
+                                <td><strong>{{ profile.name }}</strong>{% if profile.description %}<br><small class="text-body-secondary">{{ profile.description }}</small>{% endif %}</td>
+                                <td>{{ profile.devices.count }}</td>
+                                <td>{{ profile.field_mappings.count }}</td>
+                                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'parsing-profile' profile.pk %}">Nastavit pole</a></td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="4" class="text-center text-body-secondary py-5">Nejdřív vytvoř profil zařízení.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

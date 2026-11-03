@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+
+{% block title %}Výstup MQTT | LPWAN Gateway{% endblock %}
+
+{% block content %}
+<header class="mb-4">
+    <p class="text-primary text-uppercase fw-semibold small mb-2">4 · Výstup</p>
+    <h1 class="h2 fw-bold mb-1">MQTT broker</h1>
+    <p class="text-body-secondary mb-0">Po úspěšném parsování gateway odešle JSON zprávu na zvolený topic.</p>
+</header>
+
+<div class="row g-4">
+    <div class="col-12 col-xl-8">
+        <section class="card">
+            <div class="card-body p-4">
+                <form method="post">
+                    {% csrf_token %}
+                    {% for field in form %}
+                    {% if field.name == "enabled" or field.name == "use_tls" %}
+                    <div class="form-check mb-3">
+                        {{ field }}
+                        <label class="form-check-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endif %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                    <button class="btn btn-primary" type="submit">Uložit nastavení</button>
+                </form>
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-xl-4">
+        <section class="card">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold">Formát odeslané zprávy</h2>
+                <p class="text-body-secondary">Každý úspěšně zpracovaný paket se odešle jako JSON:</p>
+                <pre class="bg-body-tertiary rounded p-3 mb-0"><code>{
+  "packet_id": 123,
+  "device_id": "sensor-001",
+  "received_at": "...",
+  "data": {
+    "temperature": 21.5
+  }
+}</code></pre>
+            </div>
+        </section>
+        <p class="small text-body-secondary mt-3">Přístupové heslo je uloženo v databázi aplikace. Formulář ho znovu nezobrazuje.</p>
+    </div>
+</div>
+{% endblock %}

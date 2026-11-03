@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+
+{% block title %}Zařízení | LPWAN Gateway{% endblock %}
+
+{% block content %}
+<header class="mb-4">
+    <p class="text-primary text-uppercase fw-semibold small mb-2">2 · Zařízení</p>
+    <h1 class="h2 fw-bold mb-1">IoT zařízení</h1>
+    <p class="text-body-secondary mb-0">Každé příchozí <code>device_id</code> musí odpovídat zařízení a jeho profilu parsování.</p>
+</header>
+
+<div class="row g-4">
+    <div class="col-12 col-xl-4">
+        <section class="card">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold mb-3">Přidat zařízení</h2>
+                <form method="post">
+                    {% csrf_token %}
+                    {% for field in form %}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                    </div>
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+                    <button class="btn btn-primary" type="submit">Přidat zařízení</button>
+                </form>
+                <p class="small text-body-secondary mt-3 mb-0">
+                    Chybí profil? <a href="{% url 'parsing' %}">Vytvoř ho v části Parsování</a>.
+                </p>
+            </div>
+        </section>
+    </div>
+    <div class="col-12 col-xl-8">
+        <section class="card">
+            <div class="card-body p-0">
+                <div class="p-4 pb-2"><h2 class="h5 fw-bold mb-0">Zaregistrovaná zařízení</h2></div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-light"><tr><th>Název</th><th>ID ze zprávy</th><th>MAC</th><th>Profil</th><th></th></tr></thead>
+                        <tbody>
+                            {% for device in devices %}
+                            <tr>
+                                <td>{{ device.name }}</td>
+                                <td><code>{{ device.device_id }}</code></td>
+                                <td>{{ device.mac_address|default:"—" }}</td>
+                                <td>{{ device.profile.name }}</td>
+                                <td class="text-nowrap text-end">
+                                    <a class="btn btn-sm btn-outline-primary" href="{% url 'device-edit' device.pk %}">Upravit</a>
+                                    <a class="btn btn-sm btn-outline-danger" href="{% url 'device-delete' device.pk %}">Smazat</a>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr><td colspan="5" class="text-center text-body-secondary py-5">Zatím není přidáno žádné zařízení.</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+
+{% block title %}Logování paketů | LPWAN Gateway{% endblock %}
+
+{% block content %}
+<header class="mb-4">
+    <p class="text-primary text-uppercase fw-semibold small mb-2">Provoz</p>
+    <h1 class="h2 fw-bold mb-1">Logování paketů</h1>
+    <p class="text-body-secondary mb-0">Posledních 50 přijatých paketů a jejich stav zpracování.</p>
+</header>
+
+<div class="table-responsive bg-white border rounded-3 shadow-sm">
+    <table class="table table-hover table-striped align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th scope="col">Čas přijetí</th>
+                <th scope="col">Zařízení</th>
+                <th scope="col">Stav</th>
+                <th scope="col">Surový hex payload</th>
+                <th scope="col">Parsovaná data</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for packet in packet_logs %}
+            <tr>
+                <td class="text-nowrap">{{ packet.received_at|date:"Y-m-d H:i:s" }}</td>
+                <td>
+                    {% if packet.device %}
+                        {{ packet.device.name }}<br>
+                        <small class="text-body-secondary">{{ packet.source_device_id }}</small>
+                    {% else %}
+                        {{ packet.source_device_id }}
+                    {% endif %}
+                </td>
+                <td>
+                    <span class="badge {% if packet.status == 'processed' %}text-bg-success{% elif packet.status == 'parsed' %}text-bg-primary{% elif packet.status == 'error' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">
+                        {{ packet.get_status_display }}
+                    </span>
+                    {% if packet.error_message %}
+                        <div class="small text-danger mt-1">{{ packet.error_message }}</div>
+                    {% endif %}
+                </td>
+                <td><code class="text-break">{{ packet.payload_hex }}</code></td>
+                <td><pre class="mb-0 small">{{ packet.parsed_payload_pretty }}</pre></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-body-secondary py-5">Zatím nebyl přijat žádný paket.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

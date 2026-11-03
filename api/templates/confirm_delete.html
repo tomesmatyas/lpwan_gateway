@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Smazání zařízení | LPWAN Gateway{% endblock %}
+
+{% block content %}
+<section class="card mx-auto" style="max-width: 640px">
+    <div class="card-body p-4">
+        <h1 class="h4 fw-bold">Smazat zařízení?</h1>
+        <p>Opravdu chceš odstranit <strong>{{ object }}</strong>? Záznamy paketů zůstanou v logu, ale od zařízení se odpojí.</p>
+        <form method="post">
+            {% csrf_token %}
+            <button class="btn btn-danger" type="submit">Ano, smazat</button>
+            <a class="btn btn-outline-secondary" href="{% url cancel_url %}">Zrušit</a>
+        </form>
+    </div>
+</section>
+{% endblock %}
