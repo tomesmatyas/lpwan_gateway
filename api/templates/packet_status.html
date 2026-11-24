@@ -1,0 +1,24 @@
+<div class="packet-status">
+<span class="badge {% if packet.status == 'processed' %}text-bg-success{% elif packet.status == 'parsed' %}text-bg-primary{% elif packet.status == 'error' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">{{ packet.get_status_display }}</span>
+<details class="packet-status-info">
+    <summary class="small {% if packet.status_severity == 'error' %}text-danger{% elif packet.status_severity == 'warning' %}text-warning-emphasis{% else %}text-primary{% endif %}" title="{{ packet.status_reason }}" aria-label="Vysvětlení stavu paketu #{{ packet.pk }}">
+        <span aria-hidden="true">ⓘ</span>
+    </summary>
+    <div class="border rounded bg-body-tertiary p-3 mt-2">
+        <p class="small fw-semibold mb-2">{{ packet.status_reason }}</p>
+        <strong class="small">Průběh zpracování</strong>
+        <ol class="small ps-3 mb-0 mt-2">
+            {% for event in packet.events.all %}
+            <li class="mb-2">
+                <span class="text-body-secondary">{{ event.created_at|date:"H:i:s" }}</span>
+                <strong>{{ event.stage_label }}</strong>
+                <span class="badge {% if event.level == 'error' %}text-bg-danger{% elif event.level == 'warning' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ event.get_level_display }}</span>
+                <div>{{ event.message }}</div>
+            </li>
+            {% empty %}
+            <li>Pro tento záznam nejsou události k dispozici.</li>
+            {% endfor %}
+        </ol>
+    </div>
+</details>
+</div>

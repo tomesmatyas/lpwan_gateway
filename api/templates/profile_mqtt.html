@@ -1,0 +1,27 @@
+<section class="card mt-4">
+    <div class="card-body p-4">
+        <h2 class="h5 fw-bold">MQTT výstup profilu</h2>
+        <p class="text-body-secondary">Broker, topic a přihlášení platí pouze pro zařízení s tímto profilem. Jiné profily mají vlastní nastavení.</p>
+        <form method="post" class="row g-3">
+            {% csrf_token %}
+            <input type="hidden" name="section" value="output">
+            {% for field in output_form %}
+            <div class="col-12 col-md-6">
+                {% if field.name == "enabled" or field.name == "use_tls" %}
+                <div class="form-check">
+                    {{ field }}
+                    <label class="form-check-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                </div>
+                {% else %}
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% endif %}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+            {% for error in output_form.non_field_errors %}<div class="col-12 text-danger">{{ error }}</div>{% endfor %}
+            <div class="col-12"><button class="btn btn-primary" type="submit">Uložit MQTT nastavení</button></div>
+        </form>
+    </div>
+</section>

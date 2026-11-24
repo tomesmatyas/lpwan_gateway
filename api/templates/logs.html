@@ -6,7 +6,7 @@
 <header class="mb-4">
     <p class="text-primary text-uppercase fw-semibold small mb-2">Provoz</p>
     <h1 class="h2 fw-bold mb-1">Logování paketů</h1>
-    <p class="text-body-secondary mb-0">Posledních 50 přijatých paketů a jejich stav zpracování.</p>
+    <p class="text-body-secondary mb-0">Posledních 50 přijatých paketů, dekódované hodnoty a úplný průběh zpracování.</p>
 </header>
 
 <div class="table-responsive bg-white border rounded-3 shadow-sm">
@@ -14,10 +14,12 @@
         <thead class="table-light">
             <tr>
                 <th scope="col">Čas přijetí</th>
+                <th scope="col">Vstup / zdroj</th>
                 <th scope="col">Zařízení</th>
                 <th scope="col">Stav</th>
-                <th scope="col">Surový hex payload</th>
-                <th scope="col">Parsovaná data</th>
+                <th scope="col">Celý HEX payload</th>
+                <th scope="col">Dekódované hodnoty</th>
+                <th scope="col">Detail</th>
             </tr>
         </thead>
         <tbody>
@@ -25,28 +27,71 @@
             <tr>
                 <td class="text-nowrap">{{ packet.received_at|date:"Y-m-d H:i:s" }}</td>
                 <td>
-                    {% if packet.device %}
-                        {{ packet.device.name }}<br>
-                        <small class="text-body-secondary">{{ packet.source_device_id }}</small>
-                    {% else %}
-                        {{ packet.source_device_id }}
-                    {% endif %}
+                    <span class="badge text-bg-light border">{{ packet.get_input_protocol_display }}</span>
+                    {% if packet.source_address %}<br><small class="text-body-secondary">{{ packet.source_address }}</small>{% endif %}
                 </td>
                 <td>
-                    <span class="badge {% if packet.status == 'processed' %}text-bg-success{% elif packet.status == 'parsed' %}text-bg-primary{% elif packet.status == 'error' %}text-bg-danger{% else %}text-bg-secondary{% endif %}">
-                        {{ packet.get_status_display }}
-                    </span>
-                    {% if packet.error_message %}
-                        <div class="small text-danger mt-1">{{ packet.error_message }}</div>
-                    {% endif %}
+                    {% if packet.device %}{{ packet.device.name }}<br>{% endif %}
+                    <small class="text-body-secondary">ID: {{ packet.source_device_id|default:"nezjištěno" }}</small>
                 </td>
-                <td><code class="text-break">{{ packet.payload_hex }}</code></td>
-                <td><pre class="mb-0 small">{{ packet.parsed_payload_pretty }}</pre></td>
+                <td>
+                    {% include "packet_status.html" %}
+                </td>
+                <td><code class="d-inline-block text-break" style="max-width: 24rem">{{ packet.payload_hex_display|default:"—" }}</code></td>
+                <td><pre class="small mb-0">{{ packet.decoded_text }}</pre></td>
+                <td><button class="btn btn-sm btn-outline-primary text-nowrap" type="button" data-bs-toggle="modal" data-bs-target="#packet-detail-{{ packet.pk }}">Detail paketu</button></td>
             </tr>
             {% empty %}
-            <tr><td colspan="5" class="text-center text-body-secondary py-5">Zatím nebyl přijat žádný paket.</td></tr>
+            <tr><td colspan="7" class="text-center text-body-secondary py-5">Zatím nebyl přijat žádný paket.</td></tr>
             {% endfor %}
         </tbody>
     </table>
 </div>
+
+{% for packet in packet_logs %}
+<div class="modal fade" id="packet-detail-{{ packet.pk }}" tabindex="-1" aria-labelledby="packet-detail-title-{{ packet.pk }}" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <div>
+                    <h2 class="modal-title fs-5" id="packet-detail-title-{{ packet.pk }}">Detail paketu #{{ packet.pk }}</h2>
+                    <small class="text-body-secondary">{{ packet.received_at|date:"Y-m-d H:i:s" }} · {{ packet.get_input_protocol_display }}</small>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zavřít"></button>
+            </div>
+            <div class="modal-body">
+                <dl class="row">
+                    <dt class="col-sm-3">Zařízení</dt>
+                    <dd class="col-sm-9">{% if packet.device %}{{ packet.device.name }} · {% endif %}ID: {{ packet.source_device_id|default:"nezjištěno" }}</dd>
+                    <dt class="col-sm-3">Stav</dt>
+                    <dd class="col-sm-9">{{ packet.get_status_display }}{% if packet.error_message %}<div class="text-danger">{{ packet.error_message }}</div>{% endif %}</dd>
+                </dl>
+                <h3 class="h6 fw-bold">Celý přijatý HEX payload ({{ packet.payload_hex|length }} znaků)</h3>
+                <pre class="bg-body-tertiary border rounded p-3"><code class="text-break">{{ packet.payload_hex_display|default:"—" }}</code></pre>
+                <h3 class="h6 fw-bold mt-4">Dekódované hodnoty</h3>
+                <pre class="bg-body-tertiary border rounded p-3">{{ packet.decoded_text }}</pre>
+                {% if packet.parsed_payload %}
+                <h4 class="small fw-bold">Strukturovaná data</h4>
+                <pre class="bg-body-tertiary border rounded p-3">{{ packet.parsed_payload_pretty }}</pre>
+                {% endif %}
+                <h3 class="h6 fw-bold mt-4">Průběh zpracování</h3>
+                <ol class="list-group list-group-numbered">
+                    {% for event in packet.events.all %}
+                    <li class="list-group-item">
+                        <div class="d-flex flex-wrap justify-content-between gap-2">
+                            <span><span class="badge {% if event.level == 'error' %}text-bg-danger{% elif event.level == 'warning' %}text-bg-warning{% else %}text-bg-secondary{% endif %}">{{ event.get_level_display }}</span> <strong>{{ event.stage_label }}</strong></span>
+                            <small class="text-body-secondary">{{ event.created_at|date:"Y-m-d H:i:s" }}</small>
+                        </div>
+                        <div class="mt-1">{{ event.message }}</div>
+                    </li>
+                    {% empty %}
+                    <li class="list-group-item text-body-secondary">Pro tento záznam nejsou události k dispozici.</li>
+                    {% endfor %}
+                </ol>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zavřít</button></div>
+        </div>
+    </div>
+</div>
+{% endfor %}
 {% endblock %}

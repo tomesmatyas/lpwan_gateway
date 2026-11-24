@@ -65,6 +65,8 @@ DATABASES = {
         "PORT": os.getenv("POSTGRES_PORT", "5432"),
     }
 }
+UDP_PORT = int(os.getenv("UDP_PORT", "9999"))
+SIMULATOR_URL = os.getenv("SIMULATOR_URL", "http://simulator:8080")
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

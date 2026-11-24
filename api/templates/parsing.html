@@ -6,13 +6,21 @@
 <header class="mb-4">
     <p class="text-primary text-uppercase fw-semibold small mb-2">3 · Parsování</p>
     <h1 class="h2 fw-bold mb-1">Profily parsování</h1>
-    <p class="text-body-secondary mb-0">Profil určuje, jak se bajty payloadu převedou na pojmenované hodnoty. Zařízení používající stejný protokol mohou sdílet profil.</p>
+    <p class="text-body-secondary mb-0">Profil určuje vstupní a výstupní protokol i rozdělení payloadu. Zařízení se stejnými protokoly a rozložením mohou sdílet profil.</p>
 </header>
 
-<div class="row g-4">
-    <div class="col-12 col-xl-4">
-        <section class="card">
-            <div class="card-body p-4">
+<section class="card">
+    <div class="card-body p-0">
+        <div class="p-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <h2 class="h5 fw-bold mb-0">Konfigurace profilů</h2>
+            <button class="btn btn-primary" type="button" data-bs-toggle="collapse"
+                    data-bs-target="#add-profile-form" aria-controls="add-profile-form"
+                    aria-expanded="{% if form.errors %}true{% else %}false{% endif %}">
+                + Vytvořit profil
+            </button>
+        </div>
+        <div class="collapse{% if form.errors %} show{% endif %}" id="add-profile-form">
+            <div class="p-4 pt-0 border-bottom mb-3">
                 <h2 class="h5 fw-bold mb-3">Nový profil</h2>
                 <form method="post">
                     {% csrf_token %}
@@ -27,22 +35,17 @@
                     <button class="btn btn-primary" type="submit">Vytvořit profil</button>
                 </form>
             </div>
-        </section>
-    </div>
-    <div class="col-12 col-xl-8">
-        <section class="card">
-            <div class="card-body p-0">
-                <div class="p-4 pb-2"><h2 class="h5 fw-bold mb-0">Konfigurace profilů</h2></div>
+        </div>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle mb-0">
                         <thead class="table-light"><tr><th>Profil</th><th>Zařízení</th><th>Mapovaná pole</th><th></th></tr></thead>
                         <tbody>
                             {% for profile in profiles %}
                             <tr>
-                                <td><strong>{{ profile.name }}</strong>{% if profile.description %}<br><small class="text-body-secondary">{{ profile.description }}</small>{% endif %}</td>
+                                <td><strong>{{ profile.name }}</strong>{% if profile.description %}<br><small class="text-body-secondary">{{ profile.description }}</small>{% endif %}<div class="small text-body-secondary">{{ profile.get_input_protocol_display }} → {{ profile.get_output_protocol_display }}</div></td>
                                 <td>{{ profile.devices.count }}</td>
                                 <td>{{ profile.field_mappings.count }}</td>
-                                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'parsing-profile' profile.pk %}">Nastavit pole</a></td>
+                                <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'parsing-profile' profile.pk %}">Nastavit profil</a></td>
                             </tr>
                             {% empty %}
                             <tr><td colspan="4" class="text-center text-body-secondary py-5">Nejdřív vytvoř profil zařízení.</td></tr>
@@ -50,8 +53,6 @@
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </section>
     </div>
-</div>
+</section>
 {% endblock %}

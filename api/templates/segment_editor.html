@@ -1,0 +1,26 @@
+<form method="post" class="segment-layout-form">
+    {% csrf_token %}
+    <input type="hidden" name="section" value="layout">
+    <input type="hidden" name="profile_id" value="{{ profile.pk }}">
+    {{ formset.management_form }}
+    {% for field in formset.management_form %}{% for error in field.errors %}<div class="text-danger">{{ error }}</div>{% endfor %}{% endfor %}
+    <div class="segment-rows">
+        {% for form in formset.forms %}
+            {% include "segment_row.html" with form=form %}
+        {% empty %}
+            <p class="small text-body-secondary no-segments">Přidej první segment přijatého payloadu.</p>
+        {% endfor %}
+    </div>
+    {% if formset.non_form_errors %}
+        <div class="alert alert-danger py-2">{{ formset.non_form_errors }}</div>
+    {% endif %}
+    <template class="empty-segment-template">
+        {% include "segment_row.html" with form=formset.empty_form %}
+    </template>
+    <p class="small text-body-secondary">Celková délka rozložení: <strong class="layout-length">0</strong> bajtů.
+        Rozsahy jsou od nuly, konec rozsahu už patří dalšímu segmentu (např. 0–8, potom 8–16).</p>
+    <div class="d-flex flex-wrap gap-2 mt-3">
+        <button class="btn btn-outline-primary add-segment" type="button">+ Přidat segment</button>
+        <button class="btn btn-primary" type="submit">Uložit rozložení</button>
+    </div>
+</form>

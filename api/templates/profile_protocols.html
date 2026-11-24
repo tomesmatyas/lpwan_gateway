@@ -1,0 +1,30 @@
+<section class="border rounded-3 p-3 mb-4">
+    <h2 class="h5 fw-bold">Vstup a výstup profilu</h2>
+    <p class="small text-body-secondary">Platí pro všechna zařízení přiřazená tomuto profilu. Pro jiné protokoly zařízení vytvoř samostatný profil.</p>
+    <form method="post" class="row g-3 align-items-end">
+        {% csrf_token %}
+        <input type="hidden" name="section" value="protocols">
+        <input type="hidden" name="profile_id" value="{{ profile.pk }}">
+        {% for field in protocol_form %}
+        <div class="col-12 col-md-5">
+            <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+        <div class="col-12 col-md-auto">
+            <button class="btn btn-primary" type="submit">Uložit protokoly</button>
+        </div>
+        {% for error in protocol_form.non_field_errors %}<div class="col-12 text-danger small">{{ error }}</div>{% endfor %}
+    </form>
+    <div class="alert alert-primary mt-3 mb-0 small">
+        {% if profile.input_protocol == "udp" %}
+        <strong>UDP listener:</strong> přijímá raw paket na portu <code>{{ udp_port }}</code>.
+        ID zařízení se získá ze segmentu v tomto profilu a převede na hex řetězec.
+        {% else %}
+        <strong>HTTP webhook:</strong> <code>{{ request.scheme }}://{{ request.get_host }}/api/webhook/</code>.
+        JSON obsahuje <code>device_id</code> a <code>payload_hex</code> (bez segmentu ID zařízení).
+        {% endif %}
+        MQTT broker, topic a přihlášení nastav níže pro tento profil.
+    </div>
+</section>

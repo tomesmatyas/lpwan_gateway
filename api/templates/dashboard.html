@@ -3,39 +3,72 @@
 {% block title %}Přehled | LPWAN Gateway{% endblock %}
 
 {% block content %}
-<header class="mb-4 mb-lg-5">
-    <p class="text-primary text-uppercase fw-semibold small mb-2">Řídicí panel</p>
-    <h1 class="display-6 fw-bold mb-2">Přehled gateway</h1>
-    <p class="text-body-secondary mb-0">Nastav tok dat od příchozího paketu až po jeho výstup.</p>
+<header class="mb-4">
+    <p class="text-primary text-uppercase fw-semibold small mb-2">LPWAN Gateway</p>
+    <h1 class="h2 fw-bold mb-1">Hlavní přehled</h1>
+    <p class="text-body-secondary mb-0">Příjem paketů, profily, zařízení a průběh zpracování.</p>
 </header>
 
-<div class="row g-3 g-lg-4">
-    {% for card in cards %}
-    <div class="col-12 col-md-6 col-xl-4">
-        <a class="text-decoration-none text-reset" href="{% url card.url %}">
-            <section class="card dashboard-card h-100">
-                <div class="card-body p-4 d-flex flex-column">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <h2 class="h5 fw-bold mb-0">{{ card.title }}</h2>
-                        <span class="text-primary fs-4" aria-hidden="true">→</span>
-                    </div>
-                    <p class="text-body-secondary">{{ card.description }}</p>
-                    <span class="badge rounded-pill text-bg-light border mt-auto align-self-start">{{ card.count }}</span>
-                </div>
-            </section>
+<section class="row g-3 mb-4" aria-label="Rychlý přehled">
+    <div class="col-12 col-md-4">
+        <a class="card dashboard-card h-100 text-decoration-none text-reset" href="{% url 'input' %}">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold">Vstup paketů</h2>
+                <p class="text-body-secondary mb-0">Zobraz adresu webhooku a informace o příjmu dat.</p>
+            </div>
         </a>
     </div>
-    {% endfor %}
-</div>
+    <div class="col-12 col-md-4">
+        <a class="card dashboard-card h-100 text-decoration-none text-reset" href="{% url 'parsing' %}">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold">Profily a parsování</h2>
+                <p class="text-body-secondary mb-2">Nastavení protokolu a segmentů payloadu.</p>
+                <span class="badge text-bg-primary">{{ profile_count }} profilů</span>
+            </div>
+        </a>
+    </div>
+    <div class="col-12 col-md-4">
+        <a class="card dashboard-card h-100 text-decoration-none text-reset" href="{% url 'devices' %}">
+            <div class="card-body p-4">
+                <h2 class="h5 fw-bold">IoT zařízení</h2>
+                <p class="text-body-secondary mb-2">Registrovaná zařízení a jejich profily.</p>
+                <span class="badge text-bg-primary">{{ device_count }} zařízení</span>
+            </div>
+        </a>
+    </div>
+</section>
 
-<section class="card mt-4">
-    <div class="card-body p-4">
-        <h2 class="h6 fw-bold">Tok dat</h2>
-        <div class="d-flex flex-wrap align-items-center gap-2 text-body-secondary">
-            <span class="badge text-bg-primary">HTTP webhook</span><span aria-hidden="true">→</span>
-            <span class="badge text-bg-primary">Zařízení a profil</span><span aria-hidden="true">→</span>
-            <span class="badge text-bg-primary">Parsování payloadu</span><span aria-hidden="true">→</span>
-            <span class="badge text-bg-primary">MQTT broker</span>
+<section class="card">
+    <div class="card-body p-0">
+        <div class="p-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <h2 class="h5 fw-bold mb-1">Poslední pakety</h2>
+                <p class="small text-body-secondary mb-0">Celkem zaznamenáno: {{ packet_count }}</p>
+            </div>
+            <a class="btn btn-outline-primary" href="{% url 'logs' %}">Otevřít všechny logy</a>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr><th>Čas</th><th>Zařízení</th><th>Stav</th><th>HEX zpráva</th><th>Výsledek dekódování</th></tr>
+                </thead>
+                <tbody>
+                    {% for packet in packet_logs %}
+                    <tr>
+                        <td class="text-nowrap">{{ packet.received_at|date:"Y-m-d H:i:s" }}</td>
+                        <td>
+                            {% if packet.device %}{{ packet.device.name }}<br>{% endif %}
+                            <small class="text-body-secondary">{{ packet.source_device_id }}</small>
+                        </td>
+                        <td>{% include "packet_status.html" %}</td>
+                        <td><code class="text-break">{{ packet.payload_hex_display }}</code></td>
+                        <td><pre class="small mb-0">{{ packet.decoded_text }}</pre></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5" class="text-center text-body-secondary py-5">Zatím nebyl přijat žádný paket.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
     </div>
 </section>

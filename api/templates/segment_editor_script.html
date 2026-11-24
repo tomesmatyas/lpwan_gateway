@@ -1,0 +1,58 @@
+<script>
+document.querySelectorAll(".segment-layout-form").forEach((form) => {
+    const totalForms = form.querySelector('input[name$="-TOTAL_FORMS"]');
+    const maxForms = Number(form.querySelector('input[name$="-MAX_NUM_FORMS"]').value);
+    const rows = form.querySelector(".segment-rows");
+    const template = form.querySelector(".empty-segment-template");
+    const addButton = form.querySelector(".add-segment");
+
+    const updateRows = () => {
+        let offset = 0;
+        let activeCount = 0;
+        rows.querySelectorAll(".segment-row").forEach((row) => {
+            const removed = row.querySelector('input[name$="-DELETE"]').checked;
+            row.classList.toggle("opacity-50", removed);
+            row.querySelectorAll("input:not([type=hidden]):not([type=checkbox]), select").forEach((input) => {
+                input.required = !removed && input.dataset.required === "true";
+            });
+            if (removed) {
+                row.querySelector(".segment-range").textContent = "Odebráno po uložení";
+                return;
+            }
+            activeCount += 1;
+            const length = Number(row.querySelector('input[name$="-byte_length"]').value) || 0;
+            row.querySelector(".segment-range").textContent = `${offset}–${offset + length}`;
+            offset += length;
+
+            const numeric = row.querySelector('select[name$="-segment_type"]').value === "value";
+            row.querySelector(".segment-data-type-field").classList.toggle("d-none", !numeric);
+            row.querySelector(".segment-multiplier-field").classList.toggle("d-none", !numeric);
+            if (!numeric) {
+                row.querySelector('select[name$="-data_type"]').value = "unsigned_int";
+                row.querySelector('input[name$="-multiplier"]').value = "1";
+            }
+        });
+        form.querySelector(".layout-length").textContent = offset;
+        addButton.disabled = activeCount >= maxForms;
+    };
+
+    const rememberRequired = () => {
+        rows.querySelectorAll("input, select").forEach((input) => {
+            if (input.dataset.required === undefined) input.dataset.required = String(input.required);
+        });
+    };
+    form.addEventListener("input", updateRows);
+    form.addEventListener("change", updateRows);
+    addButton.addEventListener("click", () => {
+        const index = Number(totalForms.value);
+        rows.insertAdjacentHTML("beforeend", template.innerHTML.replaceAll("__prefix__", index));
+        totalForms.value = index + 1;
+        const emptyMessage = rows.querySelector(".no-segments");
+        if (emptyMessage) emptyMessage.remove();
+        rememberRequired();
+        updateRows();
+    });
+    rememberRequired();
+    updateRows();
+});
+</script>

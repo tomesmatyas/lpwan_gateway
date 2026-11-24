@@ -1,49 +1,69 @@
 # LPWAN to MQTT Gateway
 
-Django application that receives LPWAN packets over an HTTP webhook, stores
-them in PostgreSQL, decodes configured payload fields, and can forward decoded
-JSON to an MQTT broker.
+Django gateway for receiving LPWAN packets over UDP or an HTTP webhook,
+decoding configured payload segments, recording a packet/event log, and
+optionally forwarding decoded values to MQTT. A separate web simulator sends
+test UDP datagrams to the gateway.
 
 ## Configure and run
 
-Create a private environment file and set unique credentials before starting:
-
-```sh
-cp .env.example .env
-python -c 'import secrets; print(secrets.token_urlsafe(64))'
-```
-
-Put the generated value into `SECRET_KEY` in `.env`. Replace
-`POSTGRES_PASSWORD` with a strong password, and set `ALLOWED_HOSTS` to the
-hostnames used to access the deployment. Docker Compose reads `.env` for its
-`${VARIABLE}` substitutions. The `.env` file is ignored by Git and excluded
-from the Docker build context.
+Create a private `.env` file with `SECRET_KEY`, `POSTGRES_DB`, `POSTGRES_USER`,
+`POSTGRES_PASSWORD`, and `ALLOWED_HOSTS`. Set unique credentials and restrict
+`ALLOWED_HOSTS` to the hostnames used to access the dashboard. Optional port
+settings are `APP_PORT` (default `8001`), `UDP_PORT` (default `9999`), and
+`SIMULATOR_PORT` (default `8003`). The `.env` file is ignored by Git and
+excluded from the Docker build context.
 
 ```sh
 docker compose up --build -d
 ```
 
-The dashboard is at `http://localhost:8001/`; the Django admin is at
-`http://localhost:8001/admin/`. Create a staff user to manage devices,
-parsing profiles, and MQTT settings with:
+The dashboard is at `http://localhost:8001/`, the simulator at
+`http://localhost:8003/`, and Django admin at `http://localhost:8001/admin/`.
+The simulator is also available through `/simulator/` on the dashboard port;
+its proxied forms include Django CSRF protection.
+Compose runs Gunicorn with threaded workers so idle browser connections do not
+block all request handlers.
+The UDP listener is published on port `9999/udp` by default. Create an admin
+user with:
 
 ```sh
 docker compose exec web python manage.py createsuperuser
 ```
 
-## Packet processing
+The simulator lets you choose UTF-8 text, `uint8` (one byte), or `uint16`
+(two bytes, Big Endian) for each packet section. For example, numeric value
+`25` is sent as `19` in `uint8` and as `00 19` in `uint16`. To send these two
+examples to the gateway UDP listener on localhost port 9999, run:
 
-The dashboard guides setup through these sections:
+```sh
+python3 simulator/send_examples.py
+```
 
-1. **Input:** configure the LPWAN provider to POST JSON to
-   `http://localhost:8001/api/webhook/`.
-2. **Devices:** register the incoming `device_id` and assign it a profile.
-3. **Parsing:** create profile mappings for payload fields. Offsets are
-   zero-based bytes; multibyte values use big-endian byte order. Supported
-   fields are signed and unsigned integers from 1 to 8 bytes, with a multiplier.
-4. **MQTT output:** configure and enable a broker, topic, optional credentials,
-   and TLS.
-5. **Logs:** review the received payload, decoded JSON, and processing state.
+For a different local UDP listener, set `UDP_PORT` (for example
+`UDP_PORT=1234 python3 simulator/send_examples.py`) and start a receiver on
+that port. UDP does not require the receiver to exist, so sending to an unused
+port can appear successful while no application receives the datagram.
+
+## Configure packet processing
+
+1. Create a parsing profile and select its input protocol (`UDP` or `HTTP webhook`).
+2. In the profile, add exactly one `ID zařízení` segment and any named measured
+   value or ignored segments. Segment lengths are bytes and offsets continue
+   sequentially from the start of the packet.
+3. Register each device and assign it to the profile. For UDP, its device ID
+   must be the lowercase hex value decoded from the configured ID segment. For
+   webhook input, `device_id` is supplied separately in the JSON request.
+4. Configure MQTT for the profile if messages should be forwarded. The broker,
+   topic, credentials, QoS, and TLS option are independent for each profile.
+5. Send a test packet with the simulator, or post a webhook. Review the
+   decoded device ID, measured values, full HEX payload, status, and processing
+   event timeline in the dashboard's **Logy** page.
+
+On both the dashboard and log page, expand the **i / Vysvětlení stavu** control
+beside a packet's status to see its reason and complete event history. This
+also shows warnings for received-but-unparsed packets and parsed packets whose
+MQTT output is disabled. Processing errors identify the stage that failed.
 
 The webhook endpoint is `POST http://localhost:8001/api/webhook/`:
 
@@ -53,16 +73,8 @@ curl -X POST http://localhost:8001/api/webhook/ \
   -d '{"device_id":"sensor-001","payload_hex":"0102a0ff"}'
 ```
 
-Each structurally valid webhook is saved as a `PacketLog`. Known devices with a
-configured profile are decoded immediately. If MQTT output is enabled, the
-decoded JSON is published to the configured topic and the packet is marked
-`processed`; otherwise it is marked `parsed`. Unknown devices remain in the
-logs as `received`, and malformed payloads or failed MQTT delivery are marked
-`error`.
-
-The published MQTT JSON contains `packet_id`, `device_id`, `received_at`, and
-the decoded `data` object. Broker credentials are stored in the application
-database; restrict access to the database and dashboard configuration pages.
+Webhook packets are logged even when the device is unknown or processing
+fails, so the raw input and error are available for diagnosis.
 
 ## Database persistence and transfer
 
@@ -76,14 +88,16 @@ docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' 
 ```
 
 On the destination, configure `.env`, start only PostgreSQL, and restore the
-backup before starting the web service:
+backup before starting the application:
 
 ```sh
 docker compose up -d db
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < lpwan_gateway.sql
-docker compose up -d web
+docker compose up -d
 ```
 
 Keep database backups outside the repository and protect them as sensitive data.
-The Compose web service uses Gunicorn and binds its host port to localhost;
-for public production access, place it behind a TLS-terminating reverse proxy.
+The Compose web and simulator services bind their host ports to localhost. The
+UDP listener is exposed on its configured host port; restrict that port with
+the host firewall as appropriate. For public dashboard access, use a
+TLS-terminating reverse proxy.
