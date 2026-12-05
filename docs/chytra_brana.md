@@ -35,6 +35,7 @@ paket vstupním protokolem (UDP) ve vstupním datovém formátu
 (MQTT) ve výstupním datovém formátu (JSON s pojmenovanými klíči).
 
 ```mermaid
+%%{init: {'theme': 'default'}}%%
 flowchart LR
     subgraph Zdroje["LPWAN zařízení"]
         
