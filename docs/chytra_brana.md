@@ -520,7 +520,148 @@ klíči ve výstupní MQTT zprávě.
 
 ---
 
-# 2. Výhled do diplomové práce
+# 2. Nasazení aplikace do zařízení
+
+Celá brána je kontejnerizovaná, takže „instalace do zařízení" (server, VPS,
+průmyslové PC, Raspberry Pi s 64bit OS apod.) se skládá jen z instalace
+Dockeru, vytvoření konfiguračního souboru a spuštění jednoho příkazu. Na
+hostitelském systému není potřeba instalovat Python, PostgreSQL ani žádné
+knihovny – vše si nesou kontejnery.
+
+## 2.1 Požadavky
+
+* Linux server s **Dockerem** a pluginem **Docker Compose**,
+* otevřený UDP port pro příjem paketů (výchozí `9999/udp`),
+* volitelně reverzní proxy (nginx/Caddy) s TLS, pokud má být webové
+  rozhraní dostupné veřejně.
+
+Instalace Dockeru na čistém Debianu/Ubuntu:
+
+```sh
+curl -fsSL https://get.docker.com | sh
+sudo usermod -aG docker $USER   # poté se znovu přihlásit
+```
+
+## 2.2 Získání aplikace a konfigurace
+
+```sh
+git clone https://github.com/tomesmatyas/lpwan_gateway.git
+cd lpwan_gateway
+```
+
+Veškerá konfigurace prostředí se zadává souborem **`.env`** v kořeni
+projektu (je ignorován Gitem a vyloučen z Docker build kontextu, takže
+tajemství nikdy neopustí server):
+
+```ini
+# .env – povinné hodnoty
+SECRET_KEY=<dlouhý náhodný řetězec>
+POSTGRES_DB=lpwan
+POSTGRES_USER=lpwan
+POSTGRES_PASSWORD=<silné heslo>
+ALLOWED_HOSTS=gateway.example.com,localhost
+
+# volitelné porty (výchozí hodnoty)
+APP_PORT=8001        # webové UI (bind na 127.0.0.1)
+UDP_PORT=9999        # UDP vstup pro senzory
+SIMULATOR_PORT=8003  # simulátor (bind na 127.0.0.1)
+```
+
+Bezpečný `SECRET_KEY` lze vygenerovat např. příkazem:
+
+```sh
+python3 -c "import secrets; print(secrets.token_urlsafe(50))"
+```
+
+## 2.3 Spuštění
+
+Celá sestava (PostgreSQL, web, UDP listener, simulátor) se sestaví a spustí
+jedním příkazem:
+
+```sh
+docker compose up --build -d
+```
+
+Při startu služba `web` automaticky provede databázové migrace
+(`manage.py migrate`) a připraví statické soubory (`collectstatic`) – viz
+`command` v [docker-compose.yml](../docker-compose.yml); není tedy potřeba
+žádná ruční inicializace databáze. Služby mají `restart: unless-stopped`,
+takže po restartu zařízení naběhnou samy.
+
+Prvotní vytvoření účtu do administrace:
+
+```sh
+docker compose exec web python manage.py createsuperuser
+```
+
+## 2.4 Ověření běhu
+
+```sh
+docker compose ps                  # stav všech čtyř služeb
+docker compose logs -f udp         # živý log UDP listeneru
+curl http://localhost:8001/        # dostupnost webového UI
+```
+
+Po startu je dostupné:
+
+| Rozhraní | Adresa |
+| --- | --- |
+| Webové UI | `http://localhost:8001/` (bind jen na localhost) |
+| Simulátor | `http://localhost:8003/` nebo `/simulator/` v UI |
+| Django admin | `http://localhost:8001/admin/` |
+| Webhook | `POST http://localhost:8001/api/webhook/` |
+| UDP vstup | port `9999/udp` (publikován na všech rozhraních) |
+
+Funkční test celého řetězce lze provést simulátorem (kap. 1.5) nebo ručně:
+
+```sh
+# webhook
+curl -X POST http://localhost:8001/api/webhook/ \
+  -H 'Content-Type: application/json' \
+  -d '{"device_id":"sensor-001","payload_hex":"0102a0ff"}'
+
+# UDP datagram (3 bajty 01 0A FF)
+printf '\x01\x0a\xff' > /dev/udp/localhost/9999
+```
+
+## 2.5 Zabezpečení provozu
+
+* Web i simulátor jsou v Compose záměrně navázány na `127.0.0.1` – veřejný
+  přístup se řeší reverzní proxy s TLS terminací (nginx/Caddy) směřující na
+  `127.0.0.1:8001`.
+* UDP port je vystaven veřejně (senzory na něj musí dosáhnout); na firewallu
+  hostitele je vhodné jej omezit na adresní rozsahy senzorové sítě.
+* `DEBUG` je ve výchozím stavu vypnutý; `ALLOWED_HOSTS` omezuje, pod jakými
+  doménami lze UI otevřít.
+
+## 2.6 Aktualizace a správa
+
+```sh
+# nasazení nové verze
+git pull
+docker compose up --build -d      # migrace proběhnou automaticky
+
+# zastavení (data v DB zůstávají v named volume postgres_data)
+docker compose down
+
+# záloha databáze
+docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > lpwan_gateway.sql
+
+# obnova na novém zařízení: nejprve jen DB, pak restore, pak zbytek
+docker compose up -d db
+docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < lpwan_gateway.sql
+docker compose up -d
+```
+
+Data PostgreSQL žijí v pojmenovaném volume `postgres_data` – přežijí
+restart kontejnerů i `docker compose down`; smaže je až
+`docker compose down -v`. Přenos instalace na jiné zařízení se tedy redukuje
+na: nainstalovat Docker, přenést repozitář + `.env` + zálohu DB a provést
+obnovu podle příkazů výše.
+
+---
+
+# 3. Výhled do diplomové práce
 
 Cílem diplomové práce je **univerzální protokolová gateway** pro překlad
 low-power komunikačních protokolů sítí LPWA na konvenční IoT protokoly.
@@ -529,7 +670,7 @@ naplňuje (jednoduchá gateway překládající zvolený protokol – UDP – na
 se zasláním na centrální server ThingsBoard). Architektura byla od začátku
 navrhována tak, aby se dala rozšiřovat v následujících směrech.
 
-## 2.1 Univerzálnost protokolů
+## 3.1 Univerzálnost protokolů
 
 **Cíl:** volba vstupního a výstupního protokolu v profilu z širší nabídky.
 
@@ -546,7 +687,7 @@ další „adaptéry" po vzoru stávajících `engine/udp.py` a `WebhookView`:
   sběrnic; u MQTT doplnit šablonu topicu a payloadu (per-zařízení topic,
   přímé mapování na formát telemetrie ThingsBoard bez obálky `data`).
 
-## 2.2 Rozšířená konfigurace datových polí a překladu binárních streamů
+## 3.2 Rozšířená konfigurace datových polí a překladu binárních streamů
 
 **Cíl:** rozšířená konfigurace datových polí.
 
@@ -560,7 +701,7 @@ Deklarativní model `FieldMapping` se rozšíří o další možnosti dekódová
   diskriminátor více rozložení v rámci jednoho profilu),
 * šablony výstupní zprávy (mapování klíčů, jednotky, metadata).
 
-## 2.3 Downlink a fronta pro spící zařízení
+## 3.3 Downlink a fronta pro spící zařízení
 
 **Cíl:** komunikace ve směru downlink s frontou pro zařízení v režimu spánku.
 
@@ -577,7 +718,7 @@ LPWA zařízení většinu času spí a přijímat mohou jen krátce po svém vy
   segmentů profilu (inverze současného parseru),
 * logování downlinku do stejné časové osy `PacketEvent`.
 
-## 2.4 Cílový server pro sběr dat (ThingsBoard)
+## 3.4 Cílový server pro sběr dat (ThingsBoard)
 
 Nad rámec současného ručního nastavení výstupu na ThingsBoard:
 
@@ -585,9 +726,9 @@ Nad rámec současného ručního nastavení výstupu na ThingsBoard:
 * automatické zakládání zařízení v ThingsBoard přes jeho REST API při
   registraci v bráně (provisioning),
 * obousměrná integrace – RPC příkazy z ThingsBoard jako zdroj downlink
-  zpráv (navazuje na 2.3).
+  zpráv (navazuje na 3.3).
 
-## 2.5 Provozní vlastnosti a nasazení
+## 3.5 Provozní vlastnosti a nasazení
 
 **Cíl:** jednoduchá nasaditelnost v serverové infrastruktuře (již splněno
 Docker Compose sestavou) a produkční robustnost:
@@ -600,9 +741,9 @@ Docker Compose sestavou) a produkční robustnost:
 * metriky a monitoring (počty paketů, chybovost, latence doručení),
 * vícenásobné instance UDP listeneru a horizontální škálování.
 
-## 2.6 Teoretická část práce
+## 3.6 Teoretická část práce
 
 Textová část naváže popisem běžně užívaných technologií LPWA (LoRaWAN,
 Sigfox, NB-IoT, LTE-M), jejich hlavních protokolů a datových formátů
 a srovnáním s konvenčními IoT protokoly (MQTT, CoAP, HTTP), z něhož vyplyne
-návrh rozšířené architektury gateway dle bodů 2.1–2.5.
+návrh rozšířené architektury gateway dle bodů 3.1–3.5.
