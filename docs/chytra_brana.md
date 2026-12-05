@@ -37,31 +37,33 @@ paket vstupním protokolem (UDP) ve vstupním datovém formátu
 ```mermaid
 %%{init: {'theme': 'default'}}%%
 flowchart LR
-    subgraph Zdroje["LPWAN zařízení"]
-        
-        SIM["Simulátor/senzor (binární payload)"]
+    subgraph Platno[" "]
+        direction LR
+        subgraph Zdroje["LPWAN zařízení"]
+            SIM["Simulátor/senzor (binární payload)"]
+        end
+
+        subgraph GW["Gateway (Docker)"]
+            direction TB
+            UDP["UDP listener"]
+            PIPE["Zpracování paketu<br>identifikace zařízení -> profil"]
+            PARSE["Překlad datového formátu<br>binární payload -> JSON"]
+            OUT["MQTT output"]
+            DB[("PostgreSQL")]
+            UI["profily, zařízení, logy"]
+        end
+
+        CMS["CMS<br>(MQTT broker)"]
+
+        SIM -- "UDP datagram" --> UDP
+        UDP --> PIPE
+        PIPE --> PARSE --> OUT
+        OUT -- "MQTT publish" --> CMS
+        PIPE <--> DB
+        UI <--> DB
     end
 
-    subgraph GW["Gateway (Docker)"]
-        direction TB
-        UDP["UDP listener"]
-        PIPE["Zpracování paketu<br>identifikace zařízení -> profil"]
-        PARSE["Překlad datového formátu<br>binární payload -> JSON"]
-        OUT["MQTT output"]
-        DB[("PostgreSQL")]
-        UI["profily, zařízení, logy"]
-    end
-
-    CMS["CMS<br>(MQTT broker)"]
-
-    SIM -- "UDP datagram" --> UDP
-    UDP --> PIPE
-    PIPE --> PARSE --> OUT
-    OUT -- "MQTT publish" --> CMS
-    PIPE <--> DB
-    UI <--> DB
-style Platno fill:#ffffff,stroke:#d0d7de,stroke-width:1px
-```
+    style Platno fill:#ffffff,stroke:#d0d7de,stroke-width:1px
 
 ### Datový model
 
