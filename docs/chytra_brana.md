@@ -78,7 +78,7 @@ erDiagram
     DeviceProfile ||--|| MQTTOutput : "konfigurace výstupu"
     Device ||--o{ PacketLog : "přijaté pakety"
     PacketLog ||--o{ PacketEvent : "časová osa zpracování"
-
+```
 Každé fyzické **zařízení** (`Device`) je přiřazeno právě jednomu profilu.
 Každý přijatý paket se zapíše do logu (`PacketLog` – stavový automat
 *Přijato → Parsováno → Zpracováno / Chyba*) a každá fáze zpracování vytvoří
