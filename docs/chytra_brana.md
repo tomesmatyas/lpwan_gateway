@@ -37,27 +37,26 @@ paket vstupním protokolem (UDP) ve vstupním datovém formátu
 ```mermaid
 flowchart LR
     subgraph Zdroje["LPWAN zařízení"]
-        S1["Senzor<br>(binární payload)"]
-        SIM["Simulátor zařízení<br><i>simulator/server.py</i>"]
+        
+        SIM["Simulátor/senzor (binární payload)"]
     end
 
-    subgraph GW["Chytrá brána (Docker)"]
+    subgraph GW["Gateway (Docker)"]
         direction TB
-        UDP["UDP listener<br>vstupní protokol UDP<br><i>engine/udp.py</i>"]
-        PIPE["Zpracování paketu<br>identifikace zařízení → profil<br><i>engine/processing.py</i>"]
-        PARSE["Překlad datového formátu<br>binární payload → JSON<br><i>engine/parser.py</i>"]
-        OUT["MQTT publisher<br>výstupní protokol MQTT<br><i>engine/mqtt.py</i>"]
-        DB[("PostgreSQL<br>konfigurace + log paketů")]
-        UI["Webové UI<br>profily · zařízení · logy"]
+        UDP["UDP listener"]
+        PIPE["Zpracování paketu<br>identifikace zařízení -> profil"]
+        PARSE["Překlad datového formátu<br>binární payload -> JSON"]
+        OUT["MQTT output"]
+        DB[("PostgreSQL")]
+        UI["profily, zařízení, logy"]
     end
 
-    CMS["CMS dodavatele<br>(ThingsBoard / MQTT broker)"]
+    CMS["CMS<br>(MQTT broker)"]
 
-    S1 -- "UDP datagram" --> UDP
     SIM -- "UDP datagram" --> UDP
     UDP --> PIPE
     PIPE --> PARSE --> OUT
-    OUT -- "MQTT publish (JSON)" --> CMS
+    OUT -- "MQTT publish" --> CMS
     PIPE <--> DB
     UI <--> DB
 ```
