@@ -7,7 +7,6 @@ from api import views
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", views.dashboard_view, name="dashboard"),
-    path("input/", views.input_view, name="input"),
     path("logs/", views.logs_view, name="logs"),
     path("devices/", views.devices_view, name="devices"),
     path("devices/<int:pk>/edit/", views.device_edit_view, name="device-edit"),
@@ -18,8 +17,6 @@ urlpatterns = [
         views.parsing_profile_view,
         name="parsing-profile",
     ),
-    path("flow/", views.old_flow_view, name="flow"),
-    path("outputs/", views.old_outputs_view, name="outputs"),
     path("simulator/", views.simulator_proxy_view, name="simulator"),
     path("api/", include("api.urls")),
 ]

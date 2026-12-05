@@ -4,7 +4,6 @@ from .models import (
     Device,
     DeviceProfile,
     FieldMapping,
-    GatewaySettings,
     MQTTOutput,
     PacketEvent,
     PacketLog,
@@ -67,9 +66,3 @@ class MQTTOutputAdmin(admin.ModelAdmin):
     list_filter = ("enabled", "use_tls")
     search_fields = ("profile__name", "broker_host", "topic")
     exclude = ("password",)
-
-
-@admin.register(GatewaySettings)
-class GatewaySettingsAdmin(admin.ModelAdmin):
-    list_display = ("input_protocol", "output_protocol", "updated_at")
-    readonly_fields = ("updated_at",)

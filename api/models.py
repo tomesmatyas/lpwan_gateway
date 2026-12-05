@@ -136,30 +136,6 @@ class PacketLog(models.Model):
         return f"{self.source_device_id} ({self.get_status_display()})"
 
 
-class GatewaySettings(models.Model):
-    class InputProtocol(models.TextChoices):
-        UDP = "udp", "UDP"
-        WEBHOOK = "webhook", "HTTP webhook"
-
-    class OutputProtocol(models.TextChoices):
-        MQTT = "mqtt", "MQTT"
-
-    input_protocol = models.CharField(
-        max_length=16,
-        choices=InputProtocol.choices,
-        default=InputProtocol.UDP,
-    )
-    output_protocol = models.CharField(
-        max_length=16,
-        choices=OutputProtocol.choices,
-        default=OutputProtocol.MQTT,
-    )
-    updated_at = models.DateTimeField(auto_now=True)
-
-    def __str__(self):
-        return f"{self.get_input_protocol_display()} → {self.get_output_protocol_display()}"
-
-
 class PacketEvent(models.Model):
     class Level(models.TextChoices):
         INFO = "info", "Informace"

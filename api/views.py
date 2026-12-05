@@ -1,22 +1,20 @@
 import json
 import logging
 import re
-from collections.abc import Mapping
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.html import format_html
+from django.views import View
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
-from rest_framework import status
-from rest_framework.response import Response
-from rest_framework.views import APIView
 
 from engine.processing import process_packet
 
@@ -107,14 +105,6 @@ def logs_view(request):
         request,
         "logs.html",
         {"packet_logs": list(_packet_log_queryset(50))},
-    )
-
-
-def input_view(request):
-    return render(
-        request,
-        "input.html",
-        {"webhook_url": request.build_absolute_uri(reverse("webhook"))},
     )
 
 
@@ -267,14 +257,6 @@ def parsing_profile_view(request, pk):
     )
 
 
-def old_flow_view(request):
-    return redirect("parsing")
-
-
-def old_outputs_view(request):
-    return redirect("parsing")
-
-
 @require_http_methods(["GET", "POST"])
 def simulator_proxy_view(request):
     upstream_url = getattr(settings, "SIMULATOR_URL", "http://simulator:8080").rstrip("/")
@@ -333,24 +315,32 @@ def simulator_proxy_view(request):
     return HttpResponse(content, status=response_status, content_type=content_type)
 
 
-class WebhookView(APIView):
+@method_decorator(csrf_exempt, name="dispatch")
+class WebhookView(View):
     def post(self, request):
-        if not isinstance(request.data, Mapping):
-            return Response(
-                {"error": "JSON tělo požadavku musí být objekt."},
-                status=status.HTTP_400_BAD_REQUEST,
+        try:
+            data = json.loads(request.body)
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            return JsonResponse(
+                {"error": "Tělo požadavku musí být platný JSON."},
+                status=400,
             )
-        device_id = request.data.get("device_id")
-        payload_hex = request.data.get("payload_hex")
+        if not isinstance(data, dict):
+            return JsonResponse(
+                {"error": "JSON tělo požadavku musí být objekt."},
+                status=400,
+            )
+        device_id = data.get("device_id")
+        payload_hex = data.get("payload_hex")
         if not isinstance(device_id, str) or not device_id.strip():
-            return Response(
+            return JsonResponse(
                 {"error": "Pole device_id musí být neprázdný řetězec."},
-                status=status.HTTP_400_BAD_REQUEST,
+                status=400,
             )
         if not isinstance(payload_hex, str):
-            return Response(
+            return JsonResponse(
                 {"error": "Pole payload_hex musí být řetězec."},
-                status=status.HTTP_400_BAD_REQUEST,
+                status=400,
             )
 
         device = (
@@ -371,12 +361,11 @@ class WebhookView(APIView):
         )
         process_packet(packet)
         packet.refresh_from_db()
-        return Response(
+        return JsonResponse(
             {
                 "packet_id": packet.pk,
                 "status": packet.status,
                 "error": packet.error_message,
                 "parsed_payload": packet.parsed_payload,
-            },
-            status=status.HTTP_200_OK,
+            }
         )

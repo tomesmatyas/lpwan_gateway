@@ -39,21 +39,6 @@ class DeviceProfileForm(BootstrapModelForm):
         widgets = {"description": forms.Textarea(attrs={"rows": 2})}
 
 
-class FieldMappingForm(BootstrapModelForm):
-    byte_length = forms.IntegerField(min_value=1)
-
-    class Meta:
-        model = FieldMapping
-        fields = (
-            "segment_type",
-            "field_name",
-            "start_byte",
-            "byte_length",
-            "data_type",
-            "multiplier",
-        )
-
-
 class LayoutSegmentForm(BootstrapModelForm):
     byte_length = forms.IntegerField(min_value=1, label="Délka segmentu (bajty)")
 

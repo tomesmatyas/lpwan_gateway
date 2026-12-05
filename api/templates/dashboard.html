@@ -3,22 +3,8 @@
 {% block title %}Přehled | LPWAN Gateway{% endblock %}
 
 {% block content %}
-<header class="mb-4">
-    <p class="text-primary text-uppercase fw-semibold small mb-2">LPWAN Gateway</p>
-    <h1 class="h2 fw-bold mb-1">Hlavní přehled</h1>
-    <p class="text-body-secondary mb-0">Příjem paketů, profily, zařízení a průběh zpracování.</p>
-</header>
-
 <section class="row g-3 mb-4" aria-label="Rychlý přehled">
-    <div class="col-12 col-md-4">
-        <a class="card dashboard-card h-100 text-decoration-none text-reset" href="{% url 'input' %}">
-            <div class="card-body p-4">
-                <h2 class="h5 fw-bold">Vstup paketů</h2>
-                <p class="text-body-secondary mb-0">Zobraz adresu webhooku a informace o příjmu dat.</p>
-            </div>
-        </a>
-    </div>
-    <div class="col-12 col-md-4">
+    <div class="col-12 col-md-6">
         <a class="card dashboard-card h-100 text-decoration-none text-reset" href="{% url 'parsing' %}">
             <div class="card-body p-4">
                 <h2 class="h5 fw-bold">Profily a parsování</h2>
@@ -27,7 +13,7 @@
             </div>
         </a>
     </div>
-    <div class="col-12 col-md-4">
+    <div class="col-12 col-md-6">
         <a class="card dashboard-card h-100 text-decoration-none text-reset" href="{% url 'devices' %}">
             <div class="card-body p-4">
                 <h2 class="h5 fw-bold">IoT zařízení</h2>

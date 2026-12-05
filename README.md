@@ -33,17 +33,7 @@ docker compose exec web python manage.py createsuperuser
 
 The simulator lets you choose UTF-8 text, `uint8` (one byte), or `uint16`
 (two bytes, Big Endian) for each packet section. For example, numeric value
-`25` is sent as `19` in `uint8` and as `00 19` in `uint16`. To send these two
-examples to the gateway UDP listener on localhost port 9999, run:
-
-```sh
-python3 simulator/send_examples.py
-```
-
-For a different local UDP listener, set `UDP_PORT` (for example
-`UDP_PORT=1234 python3 simulator/send_examples.py`) and start a receiver on
-that port. UDP does not require the receiver to exist, so sending to an unused
-port can appear successful while no application receives the datagram.
+`25` is sent as `19` in `uint8` and as `00 19` in `uint16`.
 
 ## Configure packet processing
 

@@ -19,7 +19,6 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
-    "rest_framework",
     "api.apps.ApiConfig",
     "engine.apps.EngineConfig",
 ]
@@ -53,7 +52,6 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = "lpwa_gateway.wsgi.application"
-ASGI_APPLICATION = "lpwa_gateway.asgi.application"
 
 DATABASES = {
     "default": {
