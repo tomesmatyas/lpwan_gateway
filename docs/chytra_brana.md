@@ -47,7 +47,7 @@ flowchart LR
             direction TB
             UDP["UDP listener"]
             PIPE["Zpracování paketu<br>identifikace zařízení -> profil"]
-            PARSE["Překlad datového formátu<br>binární payload -> JSON"]
+            PARSE["Překlad datového formátu"]
             OUT["MQTT output"]
             DB[("PostgreSQL")]
             UI["profily, zařízení, logy"]
