@@ -64,6 +64,7 @@ flowchart LR
     end
 
     style Platno fill:#ffffff,stroke:#d0d7de,stroke-width:1px
+```
 
 ### Datový model
 
