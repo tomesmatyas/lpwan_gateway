@@ -60,6 +60,7 @@ flowchart LR
     OUT -- "MQTT publish" --> CMS
     PIPE <--> DB
     UI <--> DB
+style Platno fill:#ffffff,stroke:#d0d7de,stroke-width:1px
 ```
 
 ### Datový model
