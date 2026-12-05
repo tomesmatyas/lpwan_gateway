@@ -7,16 +7,11 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 from django.contrib import messages
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils.decorators import method_decorator
 from django.utils.html import format_html
-from django.views import View
-from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
-
-from engine.processing import process_packet
 
 from .forms import (
     DeviceForm,
@@ -313,59 +308,3 @@ def simulator_proxy_view(request):
         )
         content = html.encode("utf-8")
     return HttpResponse(content, status=response_status, content_type=content_type)
-
-
-@method_decorator(csrf_exempt, name="dispatch")
-class WebhookView(View):
-    def post(self, request):
-        try:
-            data = json.loads(request.body)
-        except (json.JSONDecodeError, UnicodeDecodeError):
-            return JsonResponse(
-                {"error": "Tělo požadavku musí být platný JSON."},
-                status=400,
-            )
-        if not isinstance(data, dict):
-            return JsonResponse(
-                {"error": "JSON tělo požadavku musí být objekt."},
-                status=400,
-            )
-        device_id = data.get("device_id")
-        payload_hex = data.get("payload_hex")
-        if not isinstance(device_id, str) or not device_id.strip():
-            return JsonResponse(
-                {"error": "Pole device_id musí být neprázdný řetězec."},
-                status=400,
-            )
-        if not isinstance(payload_hex, str):
-            return JsonResponse(
-                {"error": "Pole payload_hex musí být řetězec."},
-                status=400,
-            )
-
-        device = (
-            Device.objects.select_related("profile")
-            .filter(device_id=device_id.strip())
-            .first()
-        )
-        packet = PacketLog.objects.create(
-            device=device,
-            source_device_id=device_id.strip(),
-            input_protocol=PacketLog.InputProtocol.WEBHOOK,
-            payload_hex=payload_hex.strip(),
-        )
-        PacketEvent.objects.create(
-            packet=packet,
-            stage="input",
-            message=f"HTTP webhook přijal payload o délce {len(payload_hex.strip())} znaků.",
-        )
-        process_packet(packet)
-        packet.refresh_from_db()
-        return JsonResponse(
-            {
-                "packet_id": packet.pk,
-                "status": packet.status,
-                "error": packet.error_message,
-                "parsed_payload": packet.parsed_payload,
-            }
-        )

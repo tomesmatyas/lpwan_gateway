@@ -6,9 +6,8 @@ Management System dodavatele, např. ThingsBoard). Řeší tři zásadní probl�
 integrace IoT zařízení:
 
 1. **Protokolová nekompatibilita** – senzory typicky posílají data úspornými
-   transportními protokoly (UDP datagramy, případně HTTP webhook ze síťového
-   serveru LPWAN operátora), zatímco nadřazené systémy očekávají standardní
-   integrační protokoly, typicky MQTT.
+   transportními protokoly (v současné verzi brány UDP datagramy), zatímco
+   nadřazené systémy očekávají standardní integrační protokoly, typicky MQTT.
 2. **Formátová nekompatibilita** – senzory kvůli úspoře energie a přenosového
    pásma posílají surová binární data (např. 3 bajty: `01 0A FF`), zatímco CMS
    očekává strukturovaná, pojmenovaná data v JSON
@@ -31,7 +30,7 @@ předvést bez fyzického hardwaru.
 ## 1.1 Základní model / Architektura
 
 Základní tok dat: **senzor → brána → CMS dodavatele**. Brána na vstupu přijme
-paket vstupním protokolem (UDP / HTTP webhook) ve vstupním datovém formátu
+paket vstupním protokolem (UDP) ve vstupním datovém formátu
 (surový binární payload), přeloží jej a na výstupu odešle výstupním protokolem
 (MQTT) ve výstupním datovém formátu (JSON s pojmenovanými klíči).
 
@@ -45,7 +44,6 @@ flowchart LR
     subgraph GW["Chytrá brána (Docker)"]
         direction TB
         UDP["UDP listener<br>vstupní protokol UDP<br><i>engine/udp.py</i>"]
-        WH["HTTP webhook<br>POST /api/webhook/<br><i>api/views.py</i>"]
         PIPE["Zpracování paketu<br>identifikace zařízení → profil<br><i>engine/processing.py</i>"]
         PARSE["Překlad datového formátu<br>binární payload → JSON<br><i>engine/parser.py</i>"]
         OUT["MQTT publisher<br>výstupní protokol MQTT<br><i>engine/mqtt.py</i>"]
@@ -56,10 +54,8 @@ flowchart LR
     CMS["CMS dodavatele<br>(ThingsBoard / MQTT broker)"]
 
     S1 -- "UDP datagram" --> UDP
-    S1 -- "JSON webhook" --> WH
     SIM -- "UDP datagram" --> UDP
     UDP --> PIPE
-    WH --> PIPE
     PIPE --> PARSE --> OUT
     OUT -- "MQTT publish (JSON)" --> CMS
     PIPE <--> DB
@@ -87,7 +83,6 @@ MQTT výstupu:
 class DeviceProfile(models.Model):
     class InputProtocol(models.TextChoices):
         UDP = "udp", "UDP"
-        WEBHOOK = "webhook", "HTTP webhook"
 
     class OutputProtocol(models.TextChoices):
         MQTT = "mqtt", "MQTT"
@@ -116,7 +111,7 @@ celé se spouští jediným příkazem `docker compose up --build -d` a tvoří
 | Služba | Role |
 | --- | --- |
 | `db` | PostgreSQL 16 (konfigurace + logy, trvalý volume) |
-| `web` | Webové UI + webhook endpoint (Gunicorn, 3 workery) |
+| `web` | Webové UI (Gunicorn, 3 workery) |
 | `udp` | Samostatný UDP listener (`manage.py udp_listener`) |
 | `simulator` | Webový simulátor LPWAN zařízení |
 
@@ -135,10 +130,12 @@ samostatně.
 
 ## 1.2 Protokolový překlad
 
-Brána překládá mezi vstupními transportními protokoly senzorů a výstupním
+Brána překládá mezi vstupním transportním protokolem senzorů a výstupním
 integračním protokolem CMS. Který protokol se pro dané zařízení použije,
-určuje jeho profil – brána tedy může současně obsluhovat UDP senzory
-i webhooky z LPWAN síťového serveru.
+určuje jeho profil. V současné verzi je implementován vstup **UDP** a výstup
+**MQTT**; díky tomu, že protokoly jsou výčtovou vlastností profilu a pipeline
+zpracování je na transportu nezávislá, lze další protokoly doplňovat jako
+samostatné adaptéry (viz kapitola 3).
 
 ### Vstup: UDP
 
@@ -180,42 +177,9 @@ for profile in profiles:
 Neznámé pakety se zahazují až po zalogování – v UI je vidět, jaké ID brána
 z payloadu vyčetla, což výrazně usnadňuje registraci nového zařízení.
 
-### Vstup: HTTP webhook
-
-Endpoint `POST /api/webhook/` ([`WebhookView`](../api/views.py)) je určen pro
-LPWAN síťové servery, které identifikátor zařízení posílají mimo payload
-v JSON těle požadavku:
-
-```sh
-curl -X POST http://localhost:8001/api/webhook/ \
-  -H 'Content-Type: application/json' \
-  -d '{"device_id":"sensor-001","payload_hex":"0102a0ff"}'
-```
-
-```python
-@method_decorator(csrf_exempt, name="dispatch")
-class WebhookView(View):
-    def post(self, request):
-        data = json.loads(request.body)
-        device_id = data.get("device_id")
-        payload_hex = data.get("payload_hex")
-        ...
-        packet = PacketLog.objects.create(
-            device=device,
-            source_device_id=device_id.strip(),
-            input_protocol=PacketLog.InputProtocol.WEBHOOK,
-            payload_hex=payload_hex.strip(),
-        )
-        process_packet(packet)
-```
-
-Odpovědí je JSON se stavem zpracování (`packet_id`, `status`,
-`parsed_payload`, případná chyba), takže volající server má okamžitou
-zpětnou vazbu.
-
 ### Jádro překladu: pipeline zpracování
 
-Oba vstupy se sbíhají ve funkci [`process_packet`](../engine/processing.py),
+Přijaté pakety se sbíhají ve funkci [`process_packet`](../engine/processing.py),
 která paket provede fázemi *příjem → identifikace zařízení → parsování →
 výstup*. Každá fáze zapisuje `PacketEvent`, a pokud nelze pokračovat, paket
 skončí v definovaném stavu se srozumitelným důvodem:
@@ -239,7 +203,6 @@ def process_packet(packet: PacketLog) -> None:
         packet.parsed_payload = parse_payload(
             packet.payload_hex,
             packet.device.profile_id,
-            contains_device_id=packet.input_protocol == PacketLog.InputProtocol.UDP,
         )
 
         stage = "output"
@@ -256,7 +219,8 @@ def process_packet(packet: PacketLog) -> None:
 ```
 
 Pipeline navíc kontroluje, že vstupní protokol paketu odpovídá protokolu
-profilu – webhook paket tedy nemůže „omylem" projít přes UDP profil.
+profilu – po doplnění dalších vstupních protokolů (kap. 3) tak paket nemůže
+„omylem" projít přes profil určený pro jiný transport.
 
 ### Výstup: MQTT
 
@@ -353,16 +317,9 @@ parsed[mapping.field_name] = (
 )
 ```
 
-Dvě implementační zajímavosti:
-
-* **Přesnost** – násobení probíhá v typu `Decimal` s dynamicky nastavenou
-  přesností, takže ani u dlouhých segmentů (např. 13bajtová hodnota)
-  nedochází ke ztrátě přesnosti, jakou by způsobil `float`.
-* **Rozdíl UDP × webhook** – u webhooku přichází ID zařízení mimo payload,
-  payload je tedy o segment ID „kratší". Parser proto parametrem
-  `contains_device_id=False` offsety hodnot automaticky posune o délku
-  segmentů ID, které jim předcházejí. Jedna mapa segmentů tak funguje pro
-  oba vstupní protokoly.
+Implementační zajímavost: násobení probíhá v typu `Decimal` s dynamicky
+nastavenou přesností, takže ani u dlouhých segmentů (např. 13bajtová
+hodnota) nedochází ke ztrátě přesnosti, jakou by způsobil `float`.
 
 Příklad: payload `FF 9C 64` s mapou *teplota (2 B, signed, ×0,1)* +
 *vlhkost (1 B, unsigned, ×1)* se přeloží na:
@@ -425,7 +382,7 @@ class DeviceForm(BootstrapModelForm):
 ```
 
 Zadává se název, **ID zařízení**, volitelně MAC adresa a výběr **profilu**.
-U UDP profilů musí ID odpovídat lowercase HEX hodnotě, kterou brána vyčte ze
+ID musí odpovídat lowercase HEX hodnotě, kterou brána vyčte ze
 segmentu *ID zařízení* v payloadu – podle ní se příchozí datagramy párují na
 zařízení. Zařízení lze upravovat a mazat (s potvrzovacím dialogem). Smazání
 profilu, který má přiřazená zařízení, databáze zablokuje
@@ -441,8 +398,9 @@ daného typu zařízení. Stránka obsahuje tři nezávisle ukládané sekce
 (protokoly, rozložení segmentů, MQTT výstup):
 
 * **Vstupní a výstupní protokol** ([`ProfileProtocolForm`](../api/forms.py)) –
-  UDP nebo HTTP webhook na vstupu, MQTT na výstupu. U webhooku UI zobrazuje
-  cílovou adresu endpointu, u UDP číslo portu.
+  v současné verzi UDP na vstupu a MQTT na výstupu; UI u UDP zobrazuje číslo
+  portu listeneru. Výběrové pole je připravené na rozšíření o další
+  protokoly (kap. 3).
 * **MQTT výstup** ([`MQTTOutputForm`](../api/forms.py)) – zapnutí/vypnutí
   výstupu, adresa a port brokeru, topic, QoS (0–2), uživatelské jméno, heslo
   a TLS. Formulář obsahuje praktické ochrany:
@@ -609,17 +567,11 @@ Po startu je dostupné:
 | Webové UI | `http://localhost:8001/` (bind jen na localhost) |
 | Simulátor | `http://localhost:8003/` nebo `/simulator/` v UI |
 | Django admin | `http://localhost:8001/admin/` |
-| Webhook | `POST http://localhost:8001/api/webhook/` |
 | UDP vstup | port `9999/udp` (publikován na všech rozhraních) |
 
 Funkční test celého řetězce lze provést simulátorem (kap. 1.5) nebo ručně:
 
 ```sh
-# webhook
-curl -X POST http://localhost:8001/api/webhook/ \
-  -H 'Content-Type: application/json' \
-  -d '{"device_id":"sensor-001","payload_hex":"0102a0ff"}'
-
 # UDP datagram (3 bajty 01 0A FF)
 printf '\x01\x0a\xff' > /dev/udp/localhost/9999
 ```
@@ -678,16 +630,81 @@ Současný stav už obsahuje potřebný mechanismus – protokoly jsou výčtov�
 hodnoty na profilu (`DeviceProfile.InputProtocol` /
 `OutputProtocol`) a pipeline `process_packet` je na konkrétním transportu
 nezávislá (vstupy jen vytvářejí `PacketLog`). Rozšíření znamená doplnit
-další „adaptéry" po vzoru stávajících `engine/udp.py` a `WebhookView`:
+další „adaptéry" po vzoru stávajícího `engine/udp.py`:
 
-* **vstupy:** CoAP, plain TCP, integrace na LoRaWAN síťové servery
+* **vstupy:** HTTP(S) webhook (JSON s `device_id` a hex payloadem – vhodný
+  pro LPWAN síťové servery, které posílají identifikátor zařízení mimo
+  binární payload), CoAP, plain TCP, integrace na LoRaWAN síťové servery
   (ChirpStack, The Things Network – jejich nativní webhook/MQTT formáty),
   Sigfox callback,
 * **výstupy:** HTTP(S) REST, CoAP, AMQP/Kafka pro integraci do podnikových
   sběrnic; u MQTT doplnit šablonu topicu a payloadu (per-zařízení topic,
   přímé mapování na formát telemetrie ThingsBoard bez obálky `data`).
 
-## 3.2 Rozšířená konfigurace datových polí a překladu binárních streamů
+## 3.2 Kombinace příjmu a odesílání dat po vrstvách
+
+Rozšiřování brány bude probíhat **postupně po vrstvách**: nejprve
+transportní vrstva, nad ní aplikační protokoly a nakonec datové formáty.
+Které kombinace dávají smysl, není libovolné – určují to příslušné
+standardy (RFC) a způsob, jakým jsou LPWA technologie postaveny. Platí
+zejména tato pravidla vrstvení:
+
+* **MQTT, HTTP/1.1, AMQP a Kafka** jsou definovány výhradně nad **TCP**
+  (zabezpečení přes TLS); varianta pro UDP existuje jen jako samostatný
+  protokol **MQTT-SN**.
+* **CoAP** (RFC 7252) je navržen primárně nad **UDP** (zabezpečení DTLS);
+  rozšíření RFC 8323 jej definuje i nad TCP/TLS a WebSockets.
+* **LwM2M** běží nad CoAP, přebírá tedy jeho transporty.
+* **HTTP/3** je jediná cesta, jak provozovat HTTP nad UDP (QUIC) – pro
+  LPWA zařízení je však příliš těžkotonážní, uvažuje se jen na straně CMS.
+* Surový **binární stream bez aplikačního protokolu** je možný jen nad
+  UDP/TCP přímo (současný stav brány na UDP).
+
+### Příjem dat (uplink: zařízení/síťový server → brána)
+
+| Transportní vrstva | Aplikační vrstva | Datové formáty | Poznámka |
+| --- | --- | --- | --- |
+| UDP | – (raw datagram) | binární stream | **současný stav** |
+| UDP (+DTLS) | CoAP | binární, CBOR, JSON, SenML | RFC 7252; typické pro NB-IoT |
+| UDP (+DTLS) | LwM2M (nad CoAP) | TLV, SenML JSON/CBOR | správa zařízení + telemetrie |
+| UDP | MQTT-SN | binární, JSON | varianta MQTT pro ne-TCP sítě |
+| TCP (+TLS) | HTTP webhook | JSON (hex/Base64 payload), XML | push z LPWAN síťového serveru |
+| TCP (+TLS) | MQTT (subscribe) | JSON, CBOR, binární | odběr z brokeru síťového serveru |
+| TCP (+TLS) | CoAP over TCP | jako CoAP | RFC 8323 |
+
+### Odesílání dat (brána → CMS / cílový server)
+
+| Transportní vrstva | Aplikační vrstva | Datové formáty | Poznámka |
+| --- | --- | --- | --- |
+| TCP (+TLS) | MQTT (publish) | JSON, CBOR, Protobuf | **současný stav** (JSON, ThingsBoard) |
+| TCP (+TLS) | HTTP REST | JSON, XML | push na API serveru |
+| TCP (+TLS) | AMQP | JSON, binární | podnikové sběrnice (RabbitMQ) |
+| TCP | Kafka | JSON, Avro, Protobuf | velkoobjemový sběr |
+| UDP (+DTLS) | CoAP | JSON, CBOR | pro CoAP-nativní servery |
+
+### Vazba na LPWA technologie
+
+Volba kombinace na vstupu vyplývá z toho, jak jsou jednotlivé technologie
+postaveny:
+
+* **LoRaWAN** – zařízení nekomunikuje IP protokolem; data předává síťový
+  server (ChirpStack, TTN), který integrace nabízí přes HTTP webhook nebo
+  MQTT (tj. TCP kombinace z tabulky příjmu). Samotné rádiové brány používají
+  Semtech UDP packet forwarder (UDP/JSON) nebo Basics Station (WebSockets/TLS).
+* **NB-IoT / LTE-M** – zařízení má vlastní IP konektivitu; kvůli režii
+  a spotřebě se doporučuje UDP + CoAP/LwM2M (binární či CBOR formáty),
+  u LTE-M je únosné i TCP + MQTT.
+* **Sigfox** – data vydává výhradně backend operátora přes HTTP callback
+  (TCP + JSON s hex payloadem).
+
+Plán implementace proto postupuje po vrstvách: ① doplnit transporty
+(TCP, DTLS/TLS k stávajícímu UDP), ② nad ně aplikační protokoly
+(HTTP webhook, CoAP, MQTT-SN, MQTT subscribe), ③ nakonec dekodéry
+formátů (k binárnímu streamu přibudou CBOR, JSON a SenML), přičemž
+profil zařízení bude nově volit trojici
+*transport → aplikační protokol → formát* místo dnešní jediné hodnoty.
+
+## 3.3 Rozšířená konfigurace datových polí a překladu binárních streamů
 
 **Cíl:** rozšířená konfigurace datových polí.
 
@@ -701,7 +718,7 @@ Deklarativní model `FieldMapping` se rozšíří o další možnosti dekódová
   diskriminátor více rozložení v rámci jednoho profilu),
 * šablony výstupní zprávy (mapování klíčů, jednotky, metadata).
 
-## 3.3 Downlink a fronta pro spící zařízení
+## 3.4 Downlink a fronta pro spící zařízení
 
 **Cíl:** komunikace ve směru downlink s frontou pro zařízení v režimu spánku.
 
@@ -718,7 +735,7 @@ LPWA zařízení většinu času spí a přijímat mohou jen krátce po svém vy
   segmentů profilu (inverze současného parseru),
 * logování downlinku do stejné časové osy `PacketEvent`.
 
-## 3.4 Cílový server pro sběr dat (ThingsBoard)
+## 3.5 Cílový server pro sběr dat (ThingsBoard)
 
 Nad rámec současného ručního nastavení výstupu na ThingsBoard:
 
@@ -726,9 +743,9 @@ Nad rámec současného ručního nastavení výstupu na ThingsBoard:
 * automatické zakládání zařízení v ThingsBoard přes jeho REST API při
   registraci v bráně (provisioning),
 * obousměrná integrace – RPC příkazy z ThingsBoard jako zdroj downlink
-  zpráv (navazuje na 3.3).
+  zpráv (navazuje na 3.4).
 
-## 3.5 Provozní vlastnosti a nasazení
+## 3.6 Provozní vlastnosti a nasazení
 
 **Cíl:** jednoduchá nasaditelnost v serverové infrastruktuře (již splněno
 Docker Compose sestavou) a produkční robustnost:
@@ -741,9 +758,9 @@ Docker Compose sestavou) a produkční robustnost:
 * metriky a monitoring (počty paketů, chybovost, latence doručení),
 * vícenásobné instance UDP listeneru a horizontální škálování.
 
-## 3.6 Teoretická část práce
+## 3.7 Teoretická část práce
 
 Textová část naváže popisem běžně užívaných technologií LPWA (LoRaWAN,
 Sigfox, NB-IoT, LTE-M), jejich hlavních protokolů a datových formátů
 a srovnáním s konvenčními IoT protokoly (MQTT, CoAP, HTTP), z něhož vyplyne
-návrh rozšířené architektury gateway dle bodů 3.1–3.5.
+návrh rozšířené architektury gateway dle bodů 3.1–3.6.

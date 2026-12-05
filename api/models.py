@@ -5,7 +5,6 @@ from django.db import models
 class DeviceProfile(models.Model):
     class InputProtocol(models.TextChoices):
         UDP = "udp", "UDP"
-        WEBHOOK = "webhook", "HTTP webhook"
 
     class OutputProtocol(models.TextChoices):
         MQTT = "mqtt", "MQTT"
@@ -101,7 +100,6 @@ class PacketLog(models.Model):
 
     class InputProtocol(models.TextChoices):
         UDP = "udp", "UDP"
-        WEBHOOK = "webhook", "HTTP webhook"
 
     device = models.ForeignKey(
         Device,
@@ -114,7 +112,7 @@ class PacketLog(models.Model):
     input_protocol = models.CharField(
         max_length=16,
         choices=InputProtocol.choices,
-        default=InputProtocol.WEBHOOK,
+        default=InputProtocol.UDP,
         db_index=True,
     )
     source_address = models.CharField(max_length=255, blank=True)

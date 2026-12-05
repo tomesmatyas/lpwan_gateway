@@ -3,12 +3,7 @@ from decimal import Decimal, localcontext
 from api.models import DeviceProfile, FieldMapping
 
 
-def parse_payload(
-    hex_string: str,
-    profile_id: int,
-    *,
-    contains_device_id: bool = True,
-) -> dict[str, int | float]:
+def parse_payload(hex_string: str, profile_id: int) -> dict[str, int | float]:
     try:
         payload = bytes.fromhex(hex_string)
     except ValueError as exc:
@@ -22,13 +17,6 @@ def parse_payload(
         if mapping.byte_length < 1:
             raise ValueError(f"Pole {mapping.field_name} musí mít délku alespoň 1 bajt.")
         start = mapping.start_byte
-        if not contains_device_id:
-            start -= sum(
-                item.byte_length
-                for item in mappings
-                if item.segment_type == FieldMapping.SegmentType.DEVICE_ID
-                and item.start_byte < mapping.start_byte
-            )
         end = start + mapping.byte_length
         if end > len(payload):
             raise ValueError(

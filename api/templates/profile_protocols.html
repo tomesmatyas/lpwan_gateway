@@ -18,13 +18,8 @@
         {% for error in protocol_form.non_field_errors %}<div class="col-12 text-danger small">{{ error }}</div>{% endfor %}
     </form>
     <div class="alert alert-primary mt-3 mb-0 small">
-        {% if profile.input_protocol == "udp" %}
         <strong>UDP listener:</strong> přijímá raw paket na portu <code>{{ udp_port }}</code>.
         ID zařízení se získá ze segmentu v tomto profilu a převede na hex řetězec.
-        {% else %}
-        <strong>HTTP webhook:</strong> <code>{{ request.scheme }}://{{ request.get_host }}/api/webhook/</code>.
-        JSON obsahuje <code>device_id</code> a <code>payload_hex</code> (bez segmentu ID zařízení).
-        {% endif %}
         MQTT broker, topic a přihlášení nastav níže pro tento profil.
     </div>
 </section>

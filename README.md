@@ -1,6 +1,6 @@
 # LPWAN to MQTT Gateway
 
-Django gateway for receiving LPWAN packets over UDP or an HTTP webhook,
+Django gateway for receiving LPWAN packets over UDP,
 decoding configured payload segments, recording a packet/event log, and
 optionally forwarding decoded values to MQTT. A separate web simulator sends
 test UDP datagrams to the gateway.
@@ -37,16 +37,15 @@ The simulator lets you choose UTF-8 text, `uint8` (one byte), or `uint16`
 
 ## Configure packet processing
 
-1. Create a parsing profile and select its input protocol (`UDP` or `HTTP webhook`).
+1. Create a parsing profile with the `UDP` input protocol.
 2. In the profile, add exactly one `ID zařízení` segment and any named measured
    value or ignored segments. Segment lengths are bytes and offsets continue
    sequentially from the start of the packet.
-3. Register each device and assign it to the profile. For UDP, its device ID
-   must be the lowercase hex value decoded from the configured ID segment. For
-   webhook input, `device_id` is supplied separately in the JSON request.
+3. Register each device and assign it to the profile. Its device ID
+   must be the lowercase hex value decoded from the configured ID segment.
 4. Configure MQTT for the profile if messages should be forwarded. The broker,
    topic, credentials, QoS, and TLS option are independent for each profile.
-5. Send a test packet with the simulator, or post a webhook. Review the
+5. Send a test packet with the simulator. Review the
    decoded device ID, measured values, full HEX payload, status, and processing
    event timeline in the dashboard's **Logy** page.
 
@@ -54,17 +53,8 @@ On both the dashboard and log page, expand the **i / Vysvětlení stavu** contro
 beside a packet's status to see its reason and complete event history. This
 also shows warnings for received-but-unparsed packets and parsed packets whose
 MQTT output is disabled. Processing errors identify the stage that failed.
-
-The webhook endpoint is `POST http://localhost:8001/api/webhook/`:
-
-```sh
-curl -X POST http://localhost:8001/api/webhook/ \
-  -H 'Content-Type: application/json' \
-  -d '{"device_id":"sensor-001","payload_hex":"0102a0ff"}'
-```
-
-Webhook packets are logged even when the device is unknown or processing
-fails, so the raw input and error are available for diagnosis.
+Packets are logged even when the device is unknown or processing fails, so
+the raw input and error are available for diagnosis.
 
 ## Database persistence and transfer
 

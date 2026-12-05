@@ -49,7 +49,6 @@ def process_packet(packet: PacketLog) -> None:
         packet.parsed_payload = parse_payload(
             packet.payload_hex,
             packet.device.profile_id,
-            contains_device_id=packet.input_protocol == PacketLog.InputProtocol.UDP,
         )
         packet.error_message = ""
         PacketEvent.objects.create(

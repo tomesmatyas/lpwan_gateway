@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import path
 
 from api import views
 
@@ -18,5 +18,4 @@ urlpatterns = [
         name="parsing-profile",
     ),
     path("simulator/", views.simulator_proxy_view, name="simulator"),
-    path("api/", include("api.urls")),
 ]
