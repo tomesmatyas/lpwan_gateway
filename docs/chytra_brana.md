@@ -71,34 +71,13 @@ flowchart LR
 Konfiguraci i provozní data nese pět entit ([api/models.py](../api/models.py)):
 
 ```mermaid
+%%{init: {'theme': 'default', 'themeVariables': {'background': '#ffffff'}}}%%
 erDiagram
     DeviceProfile ||--o{ Device : "zařízení profilu"
     DeviceProfile ||--o{ FieldMapping : "segmenty payloadu"
     DeviceProfile ||--|| MQTTOutput : "konfigurace výstupu"
     Device ||--o{ PacketLog : "přijaté pakety"
     PacketLog ||--o{ PacketEvent : "časová osa zpracování"
-```
-
-Klíčovým konfiguračním prvkem je **profil zařízení** (`DeviceProfile`).
-Určuje vstupní a výstupní protokol a sdružuje mapu segmentů i nastavení
-MQTT výstupu:
-
-```python
-class DeviceProfile(models.Model):
-    class InputProtocol(models.TextChoices):
-        UDP = "udp", "UDP"
-
-    class OutputProtocol(models.TextChoices):
-        MQTT = "mqtt", "MQTT"
-
-    name = models.CharField(max_length=120, unique=True)
-    input_protocol = models.CharField(
-        max_length=16, choices=InputProtocol.choices, default=InputProtocol.UDP,
-    )
-    output_protocol = models.CharField(
-        max_length=16, choices=OutputProtocol.choices, default=OutputProtocol.MQTT,
-    )
-```
 
 Každé fyzické **zařízení** (`Device`) je přiřazeno právě jednomu profilu.
 Každý přijatý paket se zapíše do logu (`PacketLog` – stavový automat
