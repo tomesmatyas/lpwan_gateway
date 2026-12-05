@@ -71,13 +71,24 @@ flowchart LR
 Konfiguraci i provozní data nese pět entit ([api/models.py](../api/models.py)):
 
 ```mermaid
-%%{init: {'theme': 'default', 'themeVariables': {'background': '#ffffff'}}}%%
+%%{init: {
+  'theme': 'base',
+  'themeVariables': {
+    'primaryColor': '#ececff',
+    'primaryTextColor': '#1f2328',
+    'primaryBorderColor': '#9370db',
+    'lineColor': '#d0d7de',
+    'edgeLabelBackground': '#161b22',
+    'tertiaryTextColor': '#f0f6fc'
+  }
+}}%%
 erDiagram
     DeviceProfile ||--o{ Device : "zařízení profilu"
     DeviceProfile ||--o{ FieldMapping : "segmenty payloadu"
     DeviceProfile ||--|| MQTTOutput : "konfigurace výstupu"
     Device ||--o{ PacketLog : "přijaté pakety"
     PacketLog ||--o{ PacketEvent : "časová osa zpracování"
+
 ```
 Každé fyzické **zařízení** (`Device`) je přiřazeno právě jednomu profilu.
 Každý přijatý paket se zapíše do logu (`PacketLog` – stavový automat
