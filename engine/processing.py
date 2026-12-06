@@ -57,8 +57,13 @@ def process_packet(packet: PacketLog) -> None:
             message="Payload byl úspěšně dekódován podle profilu zařízení.",
         )
         stage = "output"
+
+
+
         if profile.output_protocol != DeviceProfile.OutputProtocol.MQTT:
             raise ValueError(f"Nepodporovaný výstupní protokol profilu {profile.name}.")
+
+        
         output = MQTTOutput.objects.filter(profile=profile, enabled=True).first()
         if output is None:
             packet.status = PacketLog.Status.PARSED
