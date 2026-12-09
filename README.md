@@ -7,14 +7,16 @@ test UDP datagrams to the gateway.
 
 ## Configure and run
 
-Create a private `.env` file with `SECRET_KEY`, `POSTGRES_DB`, `POSTGRES_USER`,
-`POSTGRES_PASSWORD`, and `ALLOWED_HOSTS`. Set unique credentials and restrict
-`ALLOWED_HOSTS` to the hostnames used to access the dashboard. Optional port
-settings are `APP_PORT` (default `8001`), `UDP_PORT` (default `9999`), and
-`SIMULATOR_PORT` (default `8003`). The `.env` file is ignored by Git and
-excluded from the Docker build context.
+Copy `.env.example` to `.env`, then replace the secret key and database password
+with unique values. Restrict `ALLOWED_HOSTS` to the hostnames used to access the
+dashboard. Optional port settings are `APP_PORT` (default `8001`), `UDP_PORT`
+(default `9999`), and `SIMULATOR_PORT` (default `8003`). Keep `.env` private:
+it is ignored by Git and excluded from the Docker build context. Docker Engine
+and the Docker Compose plugin are required.
 
 ```sh
+cp .env.example .env
+# Edit .env and replace the example secret and password.
 docker compose up --build -d
 ```
 
