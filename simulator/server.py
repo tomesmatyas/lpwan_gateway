@@ -30,17 +30,13 @@ PAGE = """<!doctype html>
     header { background: #111a2e; color: white; padding: 22px max(24px, calc((100vw - 1060px) / 2)); }
     header strong { font-size: 18px; }
     main { max-width: 1060px; margin: 0 auto; padding: 44px 24px; }
-    h1 { margin: 0 0 8px; font-size: clamp(28px, 4vw, 40px); }
-    h2 { margin: 0 0 12px; font-size: 19px; }
-    p { color: #637087; line-height: 1.65; }
-    .eyebrow { color: #546be8; font-size: 12px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    h1 { margin: 0 0 20px; font-size: clamp(28px, 4vw, 40px); }
     .card { background: white; border: 1px solid #e1e6ef; border-radius: 14px; padding: 26px; box-shadow: 0 10px 30px #1720330b; }
-    .grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(260px, .8fr); gap: 20px; margin-top: 26px; }
     label { display: block; margin: 18px 0 7px; font-size: 14px; font-weight: 700; }
     textarea, input, select { width: 100%; border: 1px solid #d5dbe6; border-radius: 8px; padding: 12px 13px; font: inherit; }
     textarea { min-height: 155px; resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.55; }
     input:focus, textarea:focus, select:focus { outline: 3px solid #546be82c; border-color: #546be8; }
-    .help, .muted { color: #748097; font-size: 13px; }
+    .help { color: #748097; font-size: 13px; }
     button { border: 0; border-radius: 8px; padding: 12px 17px; color: white; background: #4359d8; font: inherit; font-weight: 750; cursor: pointer; }
     button:hover { background: #3549c0; }
     .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
@@ -61,51 +57,28 @@ PAGE = """<!doctype html>
     .button-remove { padding: 7px 10px; color: #8d2929; background: #fff1f1; font-size: 13px; }
     .button-remove:hover { background: #fce1e1; }
     .invalid { color: #8d2929; }
-    ul { padding-left: 19px; color: #637087; line-height: 1.8; }
-    .endpoint { font-size: 14px; }
-    footer { margin-top: 22px; color: #748097; font-size: 12px; }
-    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } main { padding-top: 30px; } .card { padding: 20px; } }
+    @media (max-width: 720px) { main { padding-top: 30px; } .card { padding: 20px; } }
   </style>
 </head>
 <body>
   <header><strong>LPWAN Gateway <span style="color:#9eafff">/ simulátor zařízení</span></strong></header>
   <main>
-    <p class="eyebrow">Vývojový nástroj</p>
     <h1>Odešli testovací paket</h1>
-    <p>Simulátor odešle zadané bajty jako jeden UDP datagram do LPWAN Gateway. Přijímač paket uloží, dekóduje podle profilu zařízení a výsledek najdeš v logu.</p>
     {notice}
-    <div class="grid">
-      <section class="card">
-        <h2>Sestavení paketu</h2>
-        <p class="muted">Přidej pojmenované sekce a pro každou zvol kódování: text UTF-8, uint8 nebo uint16 Big Endian. Hodnoty uint se odesílají jako surové binární bajty.</p>
-        <form method="post" action="/">
-          <div id="section-list" class="section-list">{sections_html}</div>
-          <div class="section-actions">
-            <button type="button" class="button-secondary" id="add-section">+ Přidat sekci</button>
-            <span class="muted">Názvy sekcí slouží jen pro orientaci a do paketu se neposílají.</span>
-          </div>
-          <label for="packet-preview">Výsledná HEX zpráva</label>
-          <output id="packet-preview" class="packet-preview" aria-live="polite">{packet_hex}</output>
-          <div id="packet-size" class="help">Maximálně 65 507 bajtů.</div>
-          <div class="actions">
-            <button type="submit" id="send-packet">Odeslat přes UDP</button>
-            <span class="muted">Každé kliknutí odešle jeden datagram.</span>
-          </div>
-        </form>
-      </section>
-      <aside class="card">
-        <p class="eyebrow">Cíl přenosu</p>
-        <h2>UDP listener gateway</h2>
-        <p class="endpoint"><code>{target}</code></p>
-        <ul>
-          <li>Datagram odchází ze simulátoru na interní Docker adresu gateway.</li>
-          <li>UDP nepotvrzuje zpracování; zelená zpráva potvrzuje jen odeslání z kontejneru.</li>
-          <li>Stav, rozparsované hodnoty a případné chyby zkontroluj v části <strong>Logy</strong> gateway.</li>
-        </ul>
-        <p class="muted">Před odesláním nastav profil se segmentem ID zařízení, zaregistruj zařízení a případně nakonfiguruj MQTT výstup profilu.</p>
-      </aside>
-    </div>
-    <footer>Testovací nástroj je určen pro lokální vývoj a posílá pouze pakety, které zadáš.</footer>
+    <section class="card">
+      <form method="post" action="/">
+        <div id="section-list" class="section-list">{sections_html}</div>
+        <div class="section-actions">
+          <button type="button" class="button-secondary" id="add-section">+ Přidat sekci</button>
+        </div>
+        <label for="packet-preview">Výsledná HEX zpráva</label>
+        <output id="packet-preview" class="packet-preview" aria-live="polite">{packet_hex}</output>
+        <div id="packet-size" class="help"></div>
+        <div class="actions">
+          <button type="submit" id="send-packet">Odeslat přes UDP</button>
+        </div>
+      </form>
+    </section>
   </main>
   <template id="section-template">
     <section class="packet-section">
@@ -123,8 +96,6 @@ PAGE = """<!doctype html>
       </select>
       <label>Hodnota sekce</label>
       <textarea name="section_text" maxlength="65507" placeholder="např. 25"></textarea>
-      <div class="help encoding-help">uint8: celé číslo 0–255, zabere 1 bajt.</div>
-      <div class="help">HEX sekce:</div>
       <output class="section-preview" aria-live="polite">—</output>
     </section>
   </template>
@@ -147,14 +118,6 @@ PAGE = """<!doctype html>
         const preview = section.querySelector(".section-preview");
         const text = textInput.value;
         const encoding = encodingInput.value;
-        const help = section.querySelector(".encoding-help");
-        const formats = {
-          uint8: ["uint8: celé číslo 0–255, zabere 1 bajt.", "např. 25"],
-          uint16: ["uint16 Big Endian: celé číslo 0–65535, zabere 2 bajty.", "např. 25"],
-          text: ["Text se převádí do UTF-8 bajtů.", "např. Ahoj"],
-        };
-        help.textContent = formats[encoding][0];
-        textInput.placeholder = formats[encoding][1];
         if (!text) {
           preview.textContent = "Napiš data této sekce.";
           preview.classList.add("invalid");
@@ -357,8 +320,7 @@ class SimulatorHandler(BaseHTTPRequestHandler):
             UDP_TARGET_PORT,
         )
         self._respond(
-            f"Odesláno {sent_bytes} bajtů na {UDP_TARGET_HOST}:{UDP_TARGET_PORT}. "
-            "Ověř přijetí a výsledek na stránce Logy gateway.",
+            f"Odesláno {sent_bytes} bajtů na {UDP_TARGET_HOST}:{UDP_TARGET_PORT}.",
             sections=sections,
             packet_hex=packet.hex(" ").upper(),
         )
@@ -389,10 +351,8 @@ class SimulatorHandler(BaseHTTPRequestHandler):
                 f'<option value="text"{" selected" if section.get("encoding", "uint8") == "text" else ""}>Text (UTF-8)</option>'
                 "</select>"
                 "<label>Hodnota sekce</label>"
-                f'<textarea name="section_text" maxlength="65507" placeholder="např. teplota 25">'
+                f'<textarea name="section_text" maxlength="65507" placeholder="např. 25">'
                 f'{html.escape(section["value"])}</textarea>'
-                f'<div class="help encoding-help">{html.escape(section.get("encoding", "uint8"))}</div>'
-                '<div class="help">HEX sekce:</div>'
                 '<output class="section-preview" aria-live="polite">—</output>'
                 "</section>"
             )
@@ -402,7 +362,6 @@ class SimulatorHandler(BaseHTTPRequestHandler):
             PAGE.replace("{notice}", notice_html)
             .replace("{sections_html}", sections_html)
             .replace("{packet_hex}", html.escape(packet_hex))
-            .replace("{target}", html.escape(f"{UDP_TARGET_HOST}:{UDP_TARGET_PORT}"))
             .encode("utf-8")
         )
         self.send_response(status)
